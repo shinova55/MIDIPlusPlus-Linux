@@ -7,3 +7,20 @@ For the hardware-free uinput lifecycle check, run `build/engine-test --probe`. F
 ## Supervised Sober acceptance
 
 Use an experience that permits automated playing. Configure the panic shortcut first. Launch `midiplusplus --diagnostic`, enable 88 keys and select Pedal. Choose Play, then focus Sober within three seconds. Listen for a rising C-D-E, a shifted C sharp, a low Ctrl note, a sustained C major chord, four repeated Cs and a fast rising phrase. The bundled sequence is short. Select song loop to test focus loss, pause, resume, seek, stop and application exit while notes are active. Switching away with Sober only enabled should silence and pause. Returning requires another Play command. Repeat with a tempo-changing file and a multitrack song. Increase density gradually while listening for missing retriggers. Record the experience, modes, observed notes and any stuck keys. The recorder cannot confirm registration inside Roblox.
+
+## Sober result and extended diagnostic
+
+**Initial in-game acceptance partially passed on December 3, 2026.** The tester confirmed automatic file playback, COSMIC/Wayland keyboard delivery, single notes, chords and emergency stop inside a Roblox piano. The short fixture gave insufficient observation time for the other checks. Extended manual testing is deferred.
+
+Load resources/diagnostic-50s.mid directly or run `midiplusplus --diagnostic-long`. The file uses MIDI format 1, three tracks, 480 ticks per quarter note and 96 beats in 4/4. Select Pedal for the sustain comparison. All pitches fit the default 61-key mapping.
+
+| Elapsed time | Passage | Listen or look for |
+|---|---|---|
+| 0–8 s | Single-note scale | Ascending then descending notes at 120 BPM |
+| 8–16 s | Chord progression | Four three-note chords with gaps |
+| 16–22.4 s | Sixteenth-note repeats at 150 BPM | 32 repeated Cs, then 32 alternating C and C-sharp strikes sharing one physical key |
+| 22.4–32.4 s | Pedal comparison at 96 BPM | First arpeggio dry, second with CC64 held, then a pedal release and gap |
+| 32.4–40.4 s | Mixed durations | Short and held melody notes against sustained bass |
+| 40.4–50 s | Two-track finale at 100 BPM | Melody and harmony play together, followed by silence |
+
+During later testing, switch away mid-chord and check for silence, automatic pause and explicit resumption. Seek forward and backward, change speed, pause/resume, close the player while holding notes and check for lingering notes or modifiers. Test personal multitrack and Black MIDI files separately for missing or delayed game notes. Measure long-duration drift against a reference over an extended song. All these in-game observations are pending. The tests and measurements in benchmarks/RESULTS.md describe the Linux engine.

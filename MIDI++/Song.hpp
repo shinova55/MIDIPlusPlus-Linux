@@ -42,6 +42,7 @@ struct Song {
     int tsNum = 4;
     int tsDen = 4;
     size_t fileBytes = 0;
+    double parseMs = 0, prepareMs = 0;
     std::vector<std::pair<int64_t, double>> tempos;
     std::vector<uint32_t> len;
     std::vector<uint32_t> pedals;

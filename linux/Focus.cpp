@@ -106,3 +106,9 @@ bool Focus::sober() const {
     return available() &&
            std::ranges::any_of(connection->windows, [](auto &item) { return item.second.target; });
 }
+
+bool Focus::hasSoberWindow() const {
+    return available() && std::ranges::any_of(connection->windows, [](const auto &item) {
+               return item.second.id == "org.vinegarhq.Sober";
+           });
+}

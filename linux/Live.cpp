@@ -1,6 +1,7 @@
 #include "Live.hpp"
 #include "Output.hpp"
 #include <QSocketNotifier>
+#include <QTimer>
 Live::Live(std::function<bool()> check) : allowed(std::move(check)) {
     if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_INPUT, SND_SEQ_NONBLOCK) < 0)
         return;
@@ -10,6 +11,7 @@ Live::Live(std::function<bool()> check) : allowed(std::move(check)) {
                                       SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
     if (port < 0)
         return;
+    snd_seq_connect_from(seq, port, SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE);
     int count = snd_seq_poll_descriptors_count(seq, POLLIN);
     if (count <= 0)
         return;
@@ -73,9 +75,22 @@ void Live::stop() {
 }
 void Live::drain() {
     snd_seq_event_t *event = nullptr;
-    while (snd_seq_event_input(seq, &event) >= 0 && event) {
-        if (event->type == SND_SEQ_EVENT_PORT_UNSUBSCRIBED) {
-            stop();
+    for (int i = 0; i < 128; ++i) {
+        int result = snd_seq_event_input(seq, &event);
+        if (result < 0 || !event) {
+            if (result < 0 && result != -EAGAIN && result != -EINTR)
+                stop();
+            return;
+        }
+        if (event->source.client == SND_SEQ_CLIENT_SYSTEM) {
+            if (event->type == SND_SEQ_EVENT_PORT_UNSUBSCRIBED && connected &&
+                event->data.connect.sender.client == source.client &&
+                event->data.connect.sender.port == source.port)
+                stop();
+            if (changed &&
+                (event->type == SND_SEQ_EVENT_PORT_START || event->type == SND_SEQ_EVENT_PORT_EXIT ||
+                 event->type == SND_SEQ_EVENT_PORT_CHANGE))
+                changed();
             continue;
         }
         if (!connected || event->source.client != source.client || event->source.port != source.port)
@@ -88,6 +103,10 @@ void Live::drain() {
         auto &sk = out::sink(out::Mode::Keys);
         auto note = event->data.note;
         auto ctrl = event->data.control;
+        if (channel >= 0 && ((event->type == SND_SEQ_EVENT_CONTROLLER && ctrl.channel != channel) ||
+                             ((event->type == SND_SEQ_EVENT_NOTEON || event->type == SND_SEQ_EVENT_NOTEOFF) &&
+                              note.channel != channel)))
+            continue;
         switch (event->type) {
         case SND_SEQ_EVENT_NOTEON:
             if (note.velocity) {
@@ -109,4 +128,5 @@ void Live::drain() {
         }
         sk.commit(b);
     }
+    QTimer::singleShot(0, notifiers.front().get(), [this] { drain(); });
 }

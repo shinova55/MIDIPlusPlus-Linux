@@ -7,6 +7,7 @@ class Focus {
     ~Focus();
     bool available() const;
     bool sober() const;
+    bool hasSoberWindow() const;
 
   private:
     struct Connection;

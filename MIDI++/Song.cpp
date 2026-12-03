@@ -1,5 +1,6 @@
 #include "Song.hpp"
 #include <fstream>
+#include <chrono>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -378,6 +379,7 @@ void Song::notes_and_durations(std::vector<int>& noteList, std::vector<double>& 
 // Main parse() method - WHERE SANITY GOES TO DIE
 std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOptions& opt,
     std::atomic<int>* progress, const std::atomic<bool>* cancel) {
+    auto started = std::chrono::steady_clock::now();
     std::vector<uint8_t> data = read_file(path);
     const uint8_t* d = data.data();
     const size_t n = data.size();
@@ -511,6 +513,8 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
                 progress->store(static_cast<int>(consumed * 90 / std::max<size_t>(1, trackBytes)), std::memory_order_relaxed);
         }
     }
+    auto parsed = std::chrono::steady_clock::now();
+    song->parseMs = std::chrono::duration<double,std::milli>(parsed-started).count();
     data.clear();
     data.shrink_to_fit();
 
@@ -593,5 +597,6 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
     }
     if (progress)
         progress->store(100, std::memory_order_relaxed);
+    song->prepareMs = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-parsed).count();
     return song; // HERE'S YOUR MIDI FILE. I HOPE IT WAS WORTH THE TRAUMA
 }

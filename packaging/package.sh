@@ -6,6 +6,7 @@ dist=$root/dist
 mkdir -p "$dist"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
+cmake --build build --parallel
 cmake --install build --prefix "$stage/pkg/usr"
 mkdir "$stage/pkg/DEBIAN"
 cat >"$stage/pkg/DEBIAN/control" <<'EOF'
@@ -29,10 +30,23 @@ plugins=$(qmake6 -query QT_INSTALL_PLUGINS)
 for plugin in platforms/libqwayland.so platforms/libqxcb.so platforms/libqoffscreen.so wayland-shell-integration/libxdg-shell.so wayland-decoration-client/libbradient.so wayland-graphics-integration-client/libqt-plugin-wayland-egl.so; do
     install -Dm644 "$plugins/$plugin" "$app/usr/lib/plugins/$plugin"
 done
-while read -r lib; do cp -L "$lib" "$app/usr/lib/"; done < <(ldd "$app/usr/bin/midiplusplus" $(find "$app/usr/lib/plugins" -name '*.so') | awk '/libQt6.* => / {print $3}' | sort -u)
-for package in libqt6gui6 libqt6wlshellintegration6; do
+declare -a packages=(libqt6gui6 libqt6wlshellintegration6)
+mapfile -t libraries < <(ldd "$app/usr/bin/midiplusplus" $(find "$app/usr/lib/plugins" -name '*.so') |
+    awk '/lib(Qt6|icu|md4c|double-conversion|b2\.|proxy\.|pxbackend|pcre2-16|xcb-cursor|xcb-icccm|xcb-keysyms|xcb-image|xcb-render-util|xcb-util)/ && / => / {print $3}' | sort -u)
+for lib in "${libraries[@]}"; do
+    cp -L "$lib" "$app/usr/lib/"
+    package=$(dpkg-query -S "$(readlink -f "$lib")" | head -1 | cut -d: -f1)
+    packages+=("$package")
+done
+source_dir="$dist/corresponding-source"
+mkdir -p "$source_dir"
+(cd "$source_dir" && "$root/packaging/dependency-sources.sh" "${packages[@]}")
+for package in "${packages[@]}"; do
     install -Dm644 "/usr/share/doc/$package/copyright" "$app/usr/share/doc/$package/copyright"
 done
+mkdir -p "$app/usr/share/common-licenses" "$app/usr/share/doc/type2-runtime"
+cp /usr/share/common-licenses/{GPL-2,GPL-3,LGPL-2.1,LGPL-3,Apache-2.0} "$app/usr/share/common-licenses/"
+tar -xOf "$source_dir/type2-runtime-caf24f9.tar.gz" type2-runtime/LICENSE >"$app/usr/share/doc/type2-runtime/copyright"
 cat >"$app/AppRun" <<'EOF'
 #!/bin/sh
 set -eu
@@ -52,4 +66,4 @@ ARCH=x86_64 ./squashfs-root/AppRun --runtime-file runtime "$app" "$dist/MIDIPlus
 cd "$root"
 git archive --prefix=MIDIPlusPlus-Linux/ HEAD | gzip >"$dist/MIDIPlusPlus-Linux-source.tar.gz"
 cd "$dist"
-sha256sum midiplusplus-linux_1.0.6-1_amd64.deb MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage MIDIPlusPlus-Linux-source.tar.gz >SHA256SUMS
+sha256sum midiplusplus-linux_1.0.6-1_amd64.deb MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage MIDIPlusPlus-Linux-source.tar.gz corresponding-source/* >SHA256SUMS

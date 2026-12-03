@@ -33,10 +33,14 @@ Stop cancels the countdown and playback, disconnects live MIDI, releases keys an
 
 Settings and the playlist use ~/.config/midiplusplus/config.json. Before first launch, place a copy of a Windows config.json beside the Linux executable for automatic import, or copy it into the XDG config directory while the app is closed. Existing settings take precedence. Select Linux paths for former Windows playlist entries. Customize note mappings, sustain key and local hotkeys in the JSON. The default input mapping uses US physical key positions.
 
-The Linux interface exposes keyboard output, asynchronous song loading, transport, track controls, ALSA live input and transposition. The Windows kernel-streaming, WinMM wait strategy, typed-layout mappings and MidiConnect output settings do not select Linux backends. Auto transpose in the Linux UI adjusts the note mapping and can change pitch. Global shortcut portal bindings, automatic game-side counter-transposition and focus detection outside COSMIC remain open work. The original project documentation is under docs/UPSTREAM-README.md.
+The Linux interface exposes keyboard output, asynchronous song loading, transport, track controls, ALSA live input and transposition. The Windows kernel-streaming, WinMM wait strategy, typed-layout mappings and MidiConnect output settings do not select Linux backends. Auto transpose analyzes the mapped notes and uses the configured piano transpose keys at playback start to compensate for the note shift. Start the piano at zero transpose. Use Bind shortcuts on desktops that advertise the GlobalShortcuts portal. COSMIC uses compositor-configured shortcuts. Other compositors currently use manual focus mode. The original project documentation is under docs/UPSTREAM-README.md.
 
 ## Build, license and verification
 
 [Build and device access](BUILD.md) · [Tests](TESTING.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Benchmark results](benchmarks/RESULTS.md) · [Changes](CHANGELOG.md) · [Porting audit](PORTING_PLAN.md)
 
 GPL version 3. Original MIDI++ by Zephkek and contributors. Protocol and dependency notices accompany the source and packages. Distribute the matching source and build materials alongside the binaries. [Upstream v1.0.6](https://github.com/Zephkek/MIDIPlusPlus/releases/tag/v1.0.6)
+
+The first supervised Sober test confirmed automatic playback, individual notes, chords and emergency stop on COSMIC Wayland. Run `midiplusplus --diagnostic-long` for the 50-second follow-up score. Extended in-game acceptance is deferred. [Passage timings and outstanding checks](TESTING.md)
+
+Use `midiplusplus --capabilities` to inspect this session's focus protocol, Sober window, shortcut portal and uinput permission. Use `midiplusplus --control status` to read JSON from a running instance, including scheduled notes, kernel-submitted key edges and device write failures.

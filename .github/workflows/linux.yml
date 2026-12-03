@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build tools
         run: |
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y cmake ninja-build g++ clang qt6-base-dev qt6-wayland libasound2-dev libwayland-dev pkg-config python3 wget git dpkg-dev
       - name: Build and test

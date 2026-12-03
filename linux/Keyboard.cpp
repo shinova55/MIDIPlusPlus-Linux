@@ -16,6 +16,10 @@ Recorder recorder = nullptr;
 std::atomic<bool> failed{};
 std::array<unsigned, KEY_CNT> references{};
 std::array<bool, KEY_CNT> down{};
+std::array<uint8_t, KEY_CNT> lastModifiers{};
+std::array<input_event, 128> buffer{};
+size_t buffered = 0;
+std::atomic<uint64_t> submitted{}, failures{};
 constexpr std::array<uint16_t, 3> modifiers{KEY_LEFTSHIFT, KEY_LEFTCTRL, KEY_LEFTALT};
 
 void destroy() {
@@ -26,6 +30,26 @@ void destroy() {
     }
 }
 
+void send_buffer() {
+    if (!buffered)
+        return;
+    size_t sent = 0;
+    while (sent < buffered) {
+        ssize_t n = write(device, buffer.data() + sent, (buffered - sent) * sizeof(input_event));
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0 || n % sizeof(input_event)) {
+            failed = true;
+            failures.fetch_add(1, std::memory_order_relaxed);
+            destroy();
+            break;
+        }
+        sent += static_cast<size_t>(n) / sizeof(input_event);
+    }
+    submitted.fetch_add(sent / 2, std::memory_order_relaxed);
+    buffered = 0;
+}
+
 void emit_key(uint16_t code, bool value) {
     if (value == down[code])
         return;
@@ -34,20 +58,30 @@ void emit_key(uint16_t code, bool value) {
         recorder(code, value);
     if (device < 0)
         return;
-    input_event events[2]{};
-    events[0].type = EV_KEY;
-    events[0].code = code;
-    events[0].value = value;
-    events[1].type = EV_SYN;
-    events[1].code = SYN_REPORT;
-    ssize_t n;
-    do {
-        n = write(device, events, sizeof(events));
-    } while (n < 0 && errno == EINTR);
-    if (n != sizeof(events)) {
-        failed = true;
-        destroy();
-    }
+    auto &key = buffer[buffered++];
+    key.type = EV_KEY;
+    key.code = code;
+    key.value = value;
+    auto &report = buffer[buffered++];
+    report.type = EV_SYN;
+    report.code = SYN_REPORT;
+    report.value = 0;
+    if (buffered == buffer.size())
+        send_buffer();
+}
+
+void with_modifiers(uint16_t scan, uint8_t mods, bool pressed) {
+    for (size_t i = 0; i < modifiers.size(); ++i)
+        if (mods & (1 << i))
+            emit_key(modifiers[i], true);
+    emit_key(scan, pressed);
+    for (size_t i = modifiers.size(); i-- > 0;)
+        if ((mods & (1 << i)) && !references[modifiers[i]])
+            emit_key(modifiers[i], false);
+}
+void lift(uint16_t code) {
+    if (down[code])
+        with_modifiers(code, lastModifiers[code] & (Shift | Ctrl), false);
 }
 } // namespace
 
@@ -79,8 +113,11 @@ void open_keyboard() {
 void close_keyboard() {
     Batch batch(true);
     batch.release_all();
+    send_buffer();
     destroy();
 }
+uint64_t submitted_edges() { return submitted.load(); }
+uint64_t write_failures() { return failures.load(); }
 bool keyboard_failed() { return failed.load(); }
 void set_recorder(Recorder fn) {
     std::lock_guard lock(mutex);
@@ -90,26 +127,24 @@ Batch::Batch(bool force) : force_(force) {
     mutex.lock();
     live_ = device >= 0 || recorder;
 }
-Batch::~Batch() { mutex.unlock(); }
+Batch::~Batch() {
+    send_buffer();
+    mutex.unlock();
+}
 void Batch::origin(int64_t) {}
 void Batch::press(Stroke s, uint32_t) {
     if (!live_ || !s || s.scan >= KEY_CNT)
         return;
     ++references[s.scan];
-    emit_key(s.scan, false);
-    for (size_t i = 0; i < modifiers.size(); ++i)
-        if (s.mods & (1 << i))
-            emit_key(modifiers[i], true);
-    emit_key(s.scan, true);
-    for (size_t i = modifiers.size(); i-- > 0;)
-        if ((s.mods & (1 << i)) && !references[modifiers[i]])
-            emit_key(modifiers[i], false);
+    lift(s.scan);
+    lastModifiers[s.scan] = s.mods;
+    with_modifiers(s.scan, s.mods, true);
 }
 void Batch::release(Stroke s) {
     if (!s || s.scan >= KEY_CNT || !references[s.scan])
         return;
     if (!--references[s.scan])
-        emit_key(s.scan, false);
+        lift(s.scan);
 }
 void Batch::latch(Stroke s, bool on) {
     if (on)

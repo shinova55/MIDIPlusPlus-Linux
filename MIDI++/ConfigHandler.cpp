@@ -110,6 +110,7 @@ namespace midi {
         for (; i < name.size(); ++i) {
             if (name[i] < '0' || name[i] > '9')
                 return -1;
+            if (oct > 9) return -1;
             oct = oct * 10 + (name[i] - '0');
         }
         int n = ((neg ? -oct : oct) + 1) * 12 + pc;

@@ -68,6 +68,8 @@ Delivery delivery();
 void open_keyboard();
 void close_keyboard();
 bool keyboard_failed();
+uint64_t submitted_edges();
+uint64_t write_failures();
 using Recorder = void (*)(uint16_t, bool);
 void set_recorder(Recorder);
 

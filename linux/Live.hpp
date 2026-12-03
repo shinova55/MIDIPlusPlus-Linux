@@ -12,12 +12,19 @@ class Live {
     snd_seq_addr_t source{};
     bool connected = false;
     std::function<bool()> allowed;
+    std::function<void()> changed;
+    int channel = -1;
     void drain();
 
   public:
     explicit Live(std::function<bool()> allowed);
     ~Live();
     QStringList sources() const;
+    void setDevicesChanged(std::function<void()> callback) { changed = std::move(callback); }
+    void setChannel(int selected) {
+        stop();
+        channel = selected;
+    }
     bool connectSource(QString address);
     void stop();
     bool active() const { return connected; }

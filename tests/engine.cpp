@@ -19,11 +19,19 @@ int main(int argc, char **argv) try {
         input::close_keyboard();
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--score") {
+        auto song = load_song(argv[2], {});
+        require(song->length == 50000000000LL, "diagnostic duration");
+        require(song->tracks.size() == 3 && song->notes == 152, "diagnostic arrangement");
+        require(song->pedals.size() == 3 && song->tempos.size() == 6, "diagnostic controls");
+        return 0;
+    }
     if (argc == 2) {
         auto start = std::chrono::steady_clock::now();
         auto song = load_song(argv[1], {});
         auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start);
-        std::cout << song->size() << " events, " << song->notes << " note-ons, " << elapsed.count() << " s\n";
+        std::cout << song->size() << " events, " << song->notes << " note-ons, " << elapsed.count()
+                  << " s, parse " << song->parseMs << " ms, prepare " << song->prepareMs << " ms\n";
         return 0;
     }
     input::set_recorder(record);
@@ -58,8 +66,9 @@ int main(int argc, char **argv) try {
     lock.unlock();
     player.shutdown();
     std::vector<std::pair<uint16_t, bool>> expected = {
-        {KEY_SPACE, true},      {KEY_T, true},  {KEY_T, false}, {KEY_LEFTSHIFT, true}, {KEY_T, true},
-        {KEY_LEFTSHIFT, false}, {KEY_T, false}, {KEY_T, true},  {KEY_T, false},        {KEY_SPACE, false}};
+        {KEY_SPACE, true},      {KEY_T, true},          {KEY_T, false},        {KEY_LEFTSHIFT, true},
+        {KEY_T, true},          {KEY_LEFTSHIFT, false}, {KEY_LEFTSHIFT, true}, {KEY_T, false},
+        {KEY_LEFTSHIFT, false}, {KEY_T, true},          {KEY_T, false},        {KEY_SPACE, false}};
     require(captured == expected, "unexpected repeated-note, pedal or modifier sequence");
     return 0;
 } catch (const std::exception &error) {
