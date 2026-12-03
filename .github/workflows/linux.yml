@@ -1,0 +1,44 @@
+name: Native Linux
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # The distribution release matches the target Qt/glibc ABI.
+    container: ubuntu:26.04
+    strategy:
+      matrix:
+        mode: [Release, Debug, asan, tsan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y cmake ninja-build g++ clang qt6-base-dev qt6-wayland libasound2-dev libwayland-dev pkg-config python3 wget git dpkg-dev
+      - name: Build and test
+        shell: bash
+        run: |
+          flags=""
+          buildtype=Debug
+          case "${{ matrix.mode }}" in
+            Release) buildtype=Release ;;
+            Debug) export CXX=clang++ CC=clang ;;
+            asan) flags="-fsanitize=address,undefined -fno-omit-frame-pointer" ;;
+            tsan) flags="-fsanitize=thread -fno-omit-frame-pointer" ;;
+          esac
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="$buildtype" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+      - name: Package and validate
+        if: matrix.mode == 'Release'
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          packaging/package.sh
+          dpkg-deb --info dist/*.deb
+          cd dist
+          sha256sum -c SHA256SUMS
+          ./MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage --appimage-extract >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: matrix.mode == 'Release'
+        with:
+          name: unofficial-linux-x86_64
+          path: dist/

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+dist=$root/dist
+mkdir -p "$dist"
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cmake --install build --prefix "$stage/pkg/usr"
+mkdir "$stage/pkg/DEBIAN"
+cat >"$stage/pkg/DEBIAN/control" <<'EOF'
+Package: midiplusplus-linux
+Version: 1.0.6-1
+Architecture: amd64
+Maintainer: MIDI++ Linux port <linux-port@localhost>
+Section: sound
+Priority: optional
+Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libasound2t64, libwayland-client0, libqt6widgets6 (>= 6.10), libqt6gui6 (>= 6.10), libqt6core6t64 (>= 6.10), libqt6network6 (>= 6.10), qt6-wayland
+Description: Unofficial native Linux port of MIDI++ piano player
+EOF
+dpkg-deb --root-owner-group --build "$stage/pkg" "$dist/midiplusplus-linux_1.0.6-1_amd64.deb"
+app=$stage/AppDir
+mkdir -p "$app"
+cp -a "$stage/pkg/usr" "$app/"
+cp packaging/midiplusplus.desktop "$app/"
+cp MIDI++/logo.png "$app/midiplusplus.png"
+mkdir -p "$app/usr/lib/plugins"
+plugins=$(qmake6 -query QT_INSTALL_PLUGINS)
+for plugin in platforms/libqwayland.so platforms/libqxcb.so platforms/libqoffscreen.so wayland-shell-integration/libxdg-shell.so wayland-decoration-client/libbradient.so wayland-graphics-integration-client/libqt-plugin-wayland-egl.so; do
+    install -Dm644 "$plugins/$plugin" "$app/usr/lib/plugins/$plugin"
+done
+while read -r lib; do cp -L "$lib" "$app/usr/lib/"; done < <(ldd "$app/usr/bin/midiplusplus" $(find "$app/usr/lib/plugins" -name '*.so') | awk '/libQt6.* => / {print $3}' | sort -u)
+for package in libqt6gui6 libqt6wlshellintegration6; do
+    install -Dm644 "/usr/share/doc/$package/copyright" "$app/usr/share/doc/$package/copyright"
+done
+cat >"$app/AppRun" <<'EOF'
+#!/bin/sh
+set -eu
+base=$(dirname "$(readlink -f "$0")")
+export LD_LIBRARY_PATH="$base/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$base/usr/lib/plugins"
+exec "$base/usr/bin/midiplusplus" "$@"
+EOF
+chmod +x "$app/AppRun"
+cd "$stage"
+wget -q -O tool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+echo 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  tool' | sha256sum -c -
+chmod +x tool
+head -c "$(./tool --appimage-offset)" tool >runtime
+./tool --appimage-extract >/dev/null
+ARCH=x86_64 ./squashfs-root/AppRun --runtime-file runtime "$app" "$dist/MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage"
+cd "$root"
+git archive --prefix=MIDIPlusPlus-Linux/ HEAD | gzip >"$dist/MIDIPlusPlus-Linux-source.tar.gz"
+cd "$dist"
+sha256sum midiplusplus-linux_1.0.6-1_amd64.deb MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage MIDIPlusPlus-Linux-source.tar.gz >SHA256SUMS

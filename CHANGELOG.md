@@ -1,0 +1,5 @@
+# Unofficial Linux changes
+
+## 2026-12-03 · based on Zephkek MIDI++ v1.0.6 (b30e595)
+
+Ported file I/O, configuration replacement and the playback wait/wake path to Linux. Kept the original packed song representation, tempo merge, transposition scorer, sink logic, track activity, seek restoration and transport state. Linux uses interruptible absolute steady-clock deadlines, bounds dispatch to 256 events per pass and writes key edges to uinput. Added COSMIC focus monitoring, local IPC, Qt Widgets, XDG persistence, ALSA sequencer input, deterministic tests, benchmarks and native packaging. Added track-count and duration checks, and reject asynchronous format 2 input. Windows source and project remain present. Windows compilation and performance comparison are pending.

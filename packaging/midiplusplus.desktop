@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MIDI++ Piano
+Comment=Play MIDI songs on a focused piano
+Exec=midiplusplus %F
+Icon=midiplusplus
+Categories=AudioVideo;Music;
+MimeType=audio/midi;audio/x-midi;
+Terminal=false

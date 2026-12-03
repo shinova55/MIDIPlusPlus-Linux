@@ -1,0 +1,7 @@
+MIDI++ v1.0.6 by Zephkek and upstream contributors.
+Linux modifications, December 2026, unofficial community port.
+The application is distributed under the GNU General Public License version 3.
+See LICENSE. The bundled nlohmann JSON header includes its MIT license.
+COSMIC protocol definitions from pop-os/cosmic-protocols commit
+d027baa3d92d1c26daa10fc22181a4af44c09589 carry their own permissive
+licenses, reproduced in the protocol XML and the source archive.

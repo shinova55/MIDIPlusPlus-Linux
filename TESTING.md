@@ -1,0 +1,9 @@
+# Verification
+
+Run CTest using BUILD.md. The parser tests cover format 0/1, SMPTE division, tempo metadata, pedal, running status, VLQ and incomplete records. The upstream parser accepts some truncated tracks up to the last complete event. Independent format 2 sequences are unsupported. The engine test checks exact pedal, retrigger and modifier transitions using a recorder. The timing benchmark sends to the same recorder. The ALSA integration case creates a temporary software MIDI source, subscribes and verifies both key edges. CTest skips it if the kernel sequencer is unavailable. The GUI IPC test runs in temporary XDG directories. No automated test sends notes to the desktop.
+
+For the hardware-free uinput lifecycle check, run `build/engine-test --probe`. For separate sanitizer runs, configure fresh trees with CMAKE_BUILD_TYPE=Debug and CMAKE_CXX_FLAGS set to `-fsanitize=address,undefined -fno-omit-frame-pointer` or `-fsanitize=thread -fno-omit-frame-pointer`. Benchmark generation and measured timings are in benchmarks/RESULTS.md.
+
+## Supervised Sober acceptance
+
+Use an experience that permits automated playing. Configure the panic shortcut first. Launch `midiplusplus --diagnostic`, enable 88 keys and select Pedal. Choose Play, then focus Sober within three seconds. Listen for a rising C-D-E, a shifted C sharp, a low Ctrl note, a sustained C major chord, four repeated Cs and a fast rising phrase. The bundled sequence is short. Select song loop to test focus loss, pause, resume, seek, stop and application exit while notes are active. Switching away with Sober only enabled should silence and pause. Returning requires another Play command. Repeat with a tempo-changing file and a multitrack song. Increase density gradually while listening for missing retriggers. Record the experience, modes, observed notes and any stuck keys. The recorder cannot confirm registration inside Roblox.

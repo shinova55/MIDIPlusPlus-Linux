@@ -1,54 +1,42 @@
-<div align="center">
+# MIDI++ for Linux
 
-![MIDI++ Logo](https://github.com/user-attachments/assets/07ee6238-43bc-4080-8514-84848d499851 "MIDI++ Logo")
+An unofficial native port of Zephkek’s MIDI++ v1.0.6 for playing MIDI files on Roblox pianos through Sober. It uses the original C++ parser, player, transposition engine and keyboard mapping logic. Qt 6 provides the interface and Linux uinput supplies keyboard events. See TESTING.md for the supervised game check and PROGRESS.md for current validation.
 
-# MIDI++
+## Install and play
 
-[![Stars](https://img.shields.io/github/stars/Zephkek/MIDIPlusPlus?style=for-the-badge&logo=github)](https://github.com/Zephkek/MIDIPlusPlus/stargazers)
-[![Issues](https://img.shields.io/github/issues/Zephkek/MIDIPlusPlus?style=for-the-badge&logo=github)](https://github.com/Zephkek/MIDIPlusPlus/issues)
-[![Download](https://img.shields.io/github/v/release/Zephkek/MIDIPlusPlus?style=for-the-badge&logo=github&label=Download&color=brightgreen)](https://github.com/Zephkek/MIDIPlusPlus/releases/latest)
-[![Users Love Us](https://img.shields.io/badge/SourceForge-Users%20Love%20Us-orange?style=for-the-badge&logo=sourceforge)](https://sourceforge.net/projects/midiplusplus/)
-[![Rising Star](https://img.shields.io/badge/SourceForge-Rising%20Star-orange?style=for-the-badge&logo=sourceforge)](https://sourceforge.net/projects/midiplusplus/)
+```sh
+sudo apt install ./midiplusplus-linux_1.0.6-1_amd64.deb
+midiplusplus --diagnostic
+```
 
-**MIDI++** plays MIDI files, or a MIDI keyboard, into Roblox pianos and any app that reads the keyboard.
+Or run the AppImage directly.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/ui-dark.png">
-  <img src="docs/ui-light.png" alt="MIDI++" width="651">
-</picture>
-</div>
+```sh
+chmod +x MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage
+./MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage --diagnostic
+```
 
-## Features
-* **Every note lands:** held keys are released before they are pressed again, and notes that share a key (`t` and `T`) both play, even in one chord, and the longer one stays held.
-* **Low latency:** a real-time playback thread with a high resolution timer, one SendInput per chord, new notes first.
-* **Kernel streaming MIDI input** through KSMidi, with WinMM as a fallback.
-* **Black MIDI:** 5 million notes load in about half a second and play on time.
-* **Game window only:** switch to another app and every key is released and playback pauses. Clicking MIDI++ keeps the song going.
-* **Outputs:** Keys (US positions, for Roblox), Typed (your keyboard layout) and MidiConnect.
-* **Tempo, key, velocity curves, legit mode, mute and solo per track, light and dark theme.**
-* **Auto-transpose:** finds the song's key and moves the game piano so more notes land on plain keys, while the song keeps its pitch. Turn it on with `AUTO_TRANSPOSE.ENABLED` in `config.json`.
+Add files or a library folder, or drop .mid and .midi files into the window. Select a song, click Play and focus the piano within three seconds. Keep Sober only enabled for COSMIC focus monitoring. The song pauses on loss of Sober focus. Choose the same 61-key or 88-key layout and pedal behavior as your piano. Set A and B at the desired timeline positions for section looping. Track mute and solo operate per track. Click Velocity to edit a 32-level velocity curve.
 
-## Quick Start
-1. Download the latest release, unzip it and run `MIDI++.exe`.
-2. Put `.mid` files in the `midi` folder and pick a song.
-3. Click into the game and press **F1** (or press **Play**).
+Bind these commands to custom shortcuts in your compositor. For an AppImage use its absolute path as the executable. Commands go to the existing per-user instance.
 
-Hotkeys: **F1** play/pause, **F2** back 10 s, **F3** forward 10 s, **F4** stop and release every key. If the game runs as administrator, run MIDI++ as administrator too.
+| Suggested key | Command |
+|---|---|
+| F1 | `midiplusplus --control play-pause` |
+| F2 | `midiplusplus --control seek-backward` |
+| F3 | `midiplusplus --control seek-forward` |
+| F4 | `midiplusplus --control panic` |
 
-## Legit Mode
-Click **Legit...**, switch it **On**, set timing variation, skipped notes and random pauses, then **Apply**. The song reloads with the new settings and keeps its place. Live MIDI input is never changed.
+Stop cancels the countdown and playback, disconnects live MIDI, releases keys and returns to the beginning. SIGINT and SIGTERM request an orderly shutdown. On abrupt process death the kernel closes the virtual device. Game-side release handling after a crash needs testing.
 
-## Configuration
-`config.json` sits next to `MIDI++.exe`. `KEY_MAPPINGS` accepts any US keyboard character (punctuation included), combos like `ctrl+q` and named keys like `VK_SPACE`. `MIDI_SETTINGS.LIVE_WAIT_MODE` can be `BLOCK` (default), `SPIN_THEN_BLOCK` or `SPIN`. A value that cannot be read falls back to its default and is reported in the log.
+## Configuration and compatibility
 
-## Demos
-[Zero latency](https://github.com/user-attachments/assets/3b567203-da44-4a30-969d-6831ef1c6067) | [Remappable keys](https://github.com/user-attachments/assets/f5f9809a-259f-46b8-8ee2-dbd527d0baef)
+Settings and the playlist use ~/.config/midiplusplus/config.json. Before first launch, place a copy of a Windows config.json beside the Linux executable for automatic import, or copy it into the XDG config directory while the app is closed. Existing settings take precedence. Select Linux paths for former Windows playlist entries. Customize note mappings, sustain key and local hotkeys in the JSON. The default input mapping uses US physical key positions.
 
-## Building
-Windows 10/11, Visual Studio 2022 or newer with the C++ desktop workload. Open `MIDI++.sln`, pick `Release x64` and build; the exe lands in `x64/Release`. With Visual Studio 2026 accept the retarget prompt, or build with `msbuild MIDI++.sln -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v145`.
+The Linux interface exposes keyboard output, asynchronous song loading, transport, track controls, ALSA live input and transposition. The Windows kernel-streaming, WinMM wait strategy, typed-layout mappings and MidiConnect output settings do not select Linux backends. Auto transpose in the Linux UI adjusts the note mapping and can change pitch. Global shortcut portal bindings, automatic game-side counter-transposition and focus detection outside COSMIC remain open work. The original project documentation is under docs/UPSTREAM-README.md.
 
-## Acknowledgements
-Special thanks to **Gene** and the MIDI++ community for invaluable feedback and support. Live input uses [KSMidi](https://github.com/Zephkek/KSMidi) (MIT).
+## Build, license and verification
 
-## License
-GPL-3.0, see [LICENSE](LICENSE).
+[Build and device access](BUILD.md) · [Tests](TESTING.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Benchmark results](benchmarks/RESULTS.md) · [Changes](CHANGELOG.md) · [Porting audit](PORTING_PLAN.md)
+
+GPL version 3. Original MIDI++ by Zephkek and contributors. Protocol and dependency notices accompany the source and packages. Distribute the matching source and build materials alongside the binaries. [Upstream v1.0.6](https://github.com/Zephkek/MIDIPlusPlus/releases/tag/v1.0.6)
