@@ -1,19 +1,21 @@
-# MIDI++ for Linux
+# MIDI++ v1.0.6-linux.1
 
 An unofficial native port of Zephkek’s MIDI++ v1.0.6 for playing MIDI files on Roblox pianos through Sober. It uses the original C++ parser, player, transposition engine and keyboard mapping logic. Qt 6 provides the interface and Linux uinput supplies keyboard events. See TESTING.md for the supervised game check and PROGRESS.md for current validation.
 
 ## Install and play
 
+Choose the Debian package or the AppImage for x86-64. From the complete release directory run `sha256sum -c SHA256SUMS`. Check keyboard access using `test -w /dev/uinput && echo ready`. See BUILD.md for the scoped device permission setup.
+
 ```sh
-sudo apt install ./midiplusplus-linux_1.0.6-1_amd64.deb
+sudo apt install ./midiplusplus-linux_1.0.6+linux.1-1_amd64.deb
 midiplusplus --diagnostic
 ```
 
 Or run the AppImage directly.
 
 ```sh
-chmod +x MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage
-./MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage --diagnostic
+chmod +x MIDIPlusPlus-v1.0.6-linux.1-x86_64.AppImage
+./MIDIPlusPlus-v1.0.6-linux.1-x86_64.AppImage --diagnostic
 ```
 
 Add files or a library folder, or drop .mid and .midi files into the window. Select a song, click Play and focus the piano within three seconds. Keep Sober only enabled for COSMIC focus monitoring. The song pauses on loss of Sober focus. Choose the same 61-key or 88-key layout and pedal behavior as your piano. Set A and B at the desired timeline positions for section looping. Track mute and solo operate per track. Click Velocity to edit a 32-level velocity curve.
@@ -35,12 +37,20 @@ Settings and the playlist use ~/.config/midiplusplus/config.json. Before first l
 
 The Linux interface exposes keyboard output, asynchronous song loading, transport, track controls, ALSA live input and transposition. The Windows kernel-streaming, WinMM wait strategy, typed-layout mappings and MidiConnect output settings do not select Linux backends. Auto transpose analyzes the mapped notes and uses the configured piano transpose keys at playback start to compensate for the note shift. Start the piano at zero transpose. Use Bind shortcuts on desktops that advertise the GlobalShortcuts portal. COSMIC uses compositor-configured shortcuts. Other compositors currently use manual focus mode. The original project documentation is under docs/UPSTREAM-README.md.
 
+## Update or uninstall
+
+Stop playback and quit the running application before replacing it. To update the Debian installation, run `sudo apt install ./midiplusplus-linux_1.0.6+linux.1-1_amd64.deb`. This version sorts after the earlier 1.0.6-1 package. To uninstall, use `sudo apt remove midiplusplus-linux`.
+
+To update an AppImage, download or copy the new file, verify its checksum, mark it executable, and update any desktop shortcut that uses its path. To uninstall it, delete the AppImage you installed. Remove your custom MIDI++ compositor shortcuts if you retire either installation.
+
+Both formats use the same per-user settings. Keep a backup of the XDG configuration directory before an upgrade. Package removal preserves personal MIDI files, settings, playlist and logs. Logs normally live under ~/.local/state/midiplusplus/logs. If you installed an optional udev rule solely for MIDI++, remove that rule and reload the udev rules as described in BUILD.md.
+
 ## Build, license and verification
 
 [Build and device access](BUILD.md) · [Tests](TESTING.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Benchmark results](benchmarks/RESULTS.md) · [Changes](CHANGELOG.md) · [Porting audit](PORTING_PLAN.md)
 
 GPL version 3. Original MIDI++ by Zephkek and contributors. Protocol and dependency notices accompany the source and packages. Distribute the matching source and build materials alongside the binaries. [Upstream v1.0.6](https://github.com/Zephkek/MIDIPlusPlus/releases/tag/v1.0.6)
 
-The first supervised Sober test confirmed automatic playback, individual notes, chords and emergency stop on COSMIC Wayland. Run `midiplusplus --diagnostic-long` for the 50-second follow-up score. Extended in-game acceptance is deferred. [Passage timings and outstanding checks](TESTING.md)
+Extended supervised acceptance passed on COSMIC/Wayland with Sober on December 4. Run `midiplusplus --diagnostic-long` to load the 50-second score. [Acceptance coverage and passage timings](TESTING.md)
 
 Use `midiplusplus --capabilities` to inspect this session's focus protocol, Sober window, shortcut portal and uinput permission. Use `midiplusplus --control status` to read JSON from a running instance, including scheduled notes, kernel-submitted key edges and device write failures.

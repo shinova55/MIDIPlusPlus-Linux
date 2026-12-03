@@ -10,7 +10,9 @@ Use an experience that permits automated playing. Configure the panic shortcut f
 
 ## Sober result and extended diagnostic
 
-**Initial in-game acceptance partially passed on December 3, 2026.** The tester confirmed automatic file playback, COSMIC/Wayland keyboard delivery, single notes, chords and emergency stop inside a Roblox piano. The short fixture gave insufficient observation time for the other checks. Extended manual testing is deferred.
+**Extended in-game acceptance passed on December 4, 2026.** The tester used Pop!_OS 26.04, COSMIC on Wayland, Sober and a Roblox piano. Automatic MIDI file playback, single notes, simultaneous chords, rapid repeats, sustain, tempo changes, varying durations, speed adjustment, seeking, pausing, resuming and longer songs all behaved as intended. The tester also confirmed the native Qt interface, pause on focus loss, global hotkeys, emergency stop and stuck-key prevention during the session. The earlier short test on December 3 was a partial pass.
+
+Physical MIDI hardware, extreme Black MIDI in-game registration, a quantitative long-duration drift comparison and desktop environments outside COSMIC require separate evidence.
 
 Load resources/diagnostic-50s.mid directly or run `midiplusplus --diagnostic-long`. The file uses MIDI format 1, three tracks, 480 ticks per quarter note and 96 beats in 4/4. Select Pedal for the sustain comparison. All pitches fit the default 61-key mapping.
 
@@ -23,12 +25,32 @@ Load resources/diagnostic-50s.mid directly or run `midiplusplus --diagnostic-lon
 | 32.4–40.4 s | Mixed durations | Short and held melody notes against sustained bass |
 | 40.4–50 s | Two-track finale at 100 BPM | Melody and harmony play together, followed by silence |
 
-During later testing, switch away mid-chord and check for silence, automatic pause and explicit resumption. Seek forward and backward, change speed, pause/resume, close the player while holding notes and check for lingering notes or modifiers. Test personal multitrack and Black MIDI files separately for missing or delayed game notes. Measure long-duration drift against a reference over an extended song. All these in-game observations are pending. The tests and measurements in benchmarks/RESULTS.md describe the Linux engine.
+During later testing, switch away mid-chord and check for silence, automatic pause and explicit resumption. Seek forward and backward, change speed, pause/resume, close the player while holding notes and check for lingering notes or modifiers. Test personal multitrack and Black MIDI files separately for missing or delayed game notes. Measure long-duration drift against a reference over an extended song. These steps can be reused for future regression testing. The tests and measurements in benchmarks/RESULTS.md describe the Linux engine.
 
-## Build and package matrix, 2026-12-03
+## Historical build and package matrix, 2026-12-03
 
 Eight CTest cases passed with GCC Release, Clang Debug and GCC ASan/UBSan on the target system. The GUI tests exercise file loading, playlist persistence, theme and compact mode, mute/solo control changes, seek, panic and IPC. Transport tests cover held-note restoration, A–B looping, track selection, speed changes and cancellation during dense dispatch. The diagnostic fixture test checks all 50 seconds, track count, note count, tempo map and pedal events.
 
 Six cases passed in the separate GCC TSan build. Two GUI tests (gui-ipc and widgets) reported issues involving QDBusConnection, posted Qt events, GLib and QThread lifetime with distro libraries lacking TSan instrumentation. An application-only rerun ignoring uninstrumented modules still reported QThread lifetime findings. An instrumented Qt/GLib/D-Bus environment is needed to resolve the GUI findings. The CI TSan job covers core playback, parser, timing, transport, ALSA sequencer and fixture validation. Other jobs exercise the GUI.
 
 Both extracted package payloads loaded the long score in an isolated Ubuntu 26.04 filesystem without access to input hardware. IPC reported 307 events, zero submitted keys, and idle playback. Both handled panic and orderly termination. The AppImage also executed directly on Pop!_OS. Debian installation was simulated with apt. Physical USB hardware and desktop portal shortcut registration remain unverified.
+
+## v1.0.6-linux.1 release validation · December 4
+
+All eight CTest cases passed under GCC 15.2 Release, Clang 21 Debug, GCC AddressSanitizer with UndefinedBehaviorSanitizer, and a separate GCC ThreadSanitizer build. ALSA used a software sequencer port. The real uinput create/destroy probe passed. The diagnostic score and recorder tests cover keyboard transitions without generating desktop keystrokes. Window tests also close during transposition and immediately after opening an invalid MIDI file.
+
+The original distribution-library TSan run reported posted-event synchronization and QThread lifetime issues. Rebuilding Qt 6.10.2 and libdbus 1.16.2 with TSan exposed a lock-order inversion between libdbus's bus registry and its connection lock during session-bus creation and teardown. The portal now opens the advertised session address directly with a uniquely named private connection and disconnects on teardown. The application owns and drains its window worker pool. The offscreen sanitizer Qt build uses its native Unix event dispatcher and a sanitizer-visible thread completion path. The shipping build uses the distribution Qt and its normal desktop plugins. Both previously affected tests also passed ten consecutive runs apiece with a private session bus, default TSan checks and zero suppressions.
+
+To reproduce the full TSan run on the target distribution, enable deb-src indexes and install the build dependencies in BUILD.md plus dpkg-dev, dbus-daemon, libdbus-1-dev, libexpat1-dev, libxkbcommon-dev, libpng-dev and libbrotli-dev.
+
+```sh
+deps="$PWD/build-tsan-deps"
+scripts/build-tsan-deps.sh "$deps"
+flags="-fsanitize=thread -fno-omit-frame-pointer"
+cmake -S . -B build-tsan-full -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_PREFIX_PATH="$deps/install" -DQT_HOST_PATH=/usr \
+  -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags"
+cmake --build build-tsan-full --parallel
+dbus-run-session -- env LD_LIBRARY_PATH="$deps/dbus-san/lib:$deps/install/lib" \
+  QT_PLUGIN_PATH="$deps/install/plugins" ctest --test-dir build-tsan-full --output-on-failure
+```

@@ -22,4 +22,11 @@ SUBSYSTEM=="misc", KERNEL=="uinput", TAG+="uaccess"
 
 Reload rules with `sudo udevadm control --reload-rules`, then apply to this device with `sudo udevadm trigger --action=change --subsystem-match=misc --sysname-match=uinput`. Check the effective ACL from the active session. Access allows other programs under the same user to create virtual input devices. It grants no physical keyboard read permission. The packages leave device policy to the administrator. Launch MIDI++ under your regular desktop account.
 
-Packaging also requires Debian source indexes (deb-src) for the distribution packages used in the AppImage. The packaging script retrieves matching sources for bundled Qt and other shared libraries and stores them under dist/corresponding-source, together with the AppImage runtime source and its FUSE build inputs. Keep this directory, the application source archive and SHA256SUMS with the packages. The AppImage expects a compatible x86-64 glibc, graphics stack, Wayland/X11 client runtime and ALSA userspace on the host.
+Packaging also requires Debian source indexes (deb-src) for the distribution packages used in the AppImage. The packaging script retrieves matching sources for bundled Qt and other shared libraries and stores them in the versioned dependency-sources.tar archive, together with the AppImage runtime source and its FUSE build inputs. Keep this archive, the application source archive and SHA256SUMS with the packages. The AppImage expects a compatible x86-64 glibc, graphics stack, Wayland/X11 client runtime and ALSA userspace on the host.
+
+
+## Source distribution
+
+Extract the application source archive and run the CMake instructions above to build the release executable. The matching dependency archive contains Ubuntu source control files, upstream tarballs and Debian packaging patches. Use `dpkg-source -x PACKAGE.dsc` alongside its tarballs. The runtime archive includes its build scripts and patches. AppImage libraries load dynamically from usr/lib. To use a compatible modified library, extract the AppImage, replace the library in squashfs-root/usr/lib, and run squashfs-root/AppRun. The Debian build uses system libraries. Qt's open-source notices, protocol licenses and the application's GPL-3.0 text accompany the payloads.
+
+To recreate the distributable source archives, run packaging/package.sh in a committed Git checkout. For an extracted application source tree, initialize a local repository and commit the extracted sources before building. The release files are written to dist/v1.0.6-linux.1/.

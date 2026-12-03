@@ -1,4 +1,36 @@
-# Native Linux measurements, 2026-12-03
+# Native Linux measurements
+
+## v1.0.6-linux.1 release run · December 4, 2026
+
+Pop!_OS 26.04 x86-64, Ryzen 5 5600 (6 cores, 12 threads), 31 GiB usable RAM, GeForce RTX 3060 Ti, GCC 15.2, Qt 6.10.2. CMake Release used `-O3 -DNDEBUG` and ordinary thread scheduling. Each row is one fresh process reading a freshly generated, cached SMF 0 file. Counts exclude the end-of-track marker. Each note has one note-on and one note-off.
+
+| Channel events | Notes | Parse (ms) | Prepare (ms) | Total load (ms) | Peak RSS (KiB) | Process CPU |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 500 | 0.061 | 0.008 | 0.079 | 4,712 | 100% |
+| 10,000 | 5,000 | 0.235 | 0.054 | 0.299 | 4,984 | 0% |
+| 100,000 | 50,000 | 2.326 | 0.728 | 3.061 | 6,308 | 100% |
+| 1,000,000 | 500,000 | 21.681 | 6.848 | 28.541 | 23,604 | 96% |
+| 5,000,000 | 2,500,000 | 99.948 | 8.749 | 108.708 | 81,868 | 100% |
+
+Total load includes file I/O, parsing, merging, tempo conversion and preparation. At five million events this was 46.0 million channel events/s. Above four million events the upstream engine omits its duration table. The short-process CPU figures reflect the resolution of GNU time.
+
+At 100 notes/s for five seconds the recorder observed all 500 strikes. Lateness relative to the expected press deadline was 0.058 ms median, 0.061 ms p95 and 0.066 ms maximum. The last error minus the first was −0.0014 ms. Pause to all keys up took 0.077 ms. Cancelling dispatch of a million events queued for one timestamp took 0.036 ms and the recorder saw the key released. During the five-million-event load the offscreen GUI answered 87 IPC queries with a median round trip of 0.109 ms, p95 of 0.183 ms and maximum of 28.092 ms including startup.
+
+Reproduce the measurements from a Release build with the following commands.
+
+```sh
+python3 benchmarks/fixtures.py build/fixtures
+for n in 1000 10000 100000 1000000 5000000; do
+  /usr/bin/time -f '%M KiB %P CPU' build/engine-test "build/fixtures/$n.mid"
+done
+build/timing-bench
+build/transport-test
+python3 benchmarks/gui.py "$PWD/build/midiplusplus" "$PWD/build/fixtures/5000000.mid"
+```
+
+The timing and cancellation measurements end at the recorder. Compositor latency, game registration, long-duration in-game drift, and comparative Windows throughput have no numerical baseline here. The earlier checkpoint below describes the source comparison.
+
+## Previous checkpoint · December 3, 2026
 
 Pop!_OS 26.04, Ryzen 5 5600, 31 GiB usable RAM, GCC 15.2, CMake Release (-O3 -DNDEBUG). One run per size, newly generated files in the filesystem cache. Generate with `python3 benchmarks/fixtures.py build/fixtures`, then time each file independently with `/usr/bin/time -f '%M %P' build/engine-test FILE`. Counts exclude the end-of-track meta event. Each note produces two channel events.
 

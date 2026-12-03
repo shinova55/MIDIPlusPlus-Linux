@@ -2,24 +2,31 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-dist=$root/dist
+release=$(cat VERSION)
+deb_version="${release#v}"
+deb_version="${deb_version/-linux./+linux.}-1"
+dist="$root/dist/$release"
+git diff --quiet HEAD -- || { echo "Commit source changes before packaging" >&2; exit 1; }
 mkdir -p "$dist"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 cmake --build build --parallel
 cmake --install build --prefix "$stage/pkg/usr"
 mkdir "$stage/pkg/DEBIAN"
-cat >"$stage/pkg/DEBIAN/control" <<'EOF'
+mkdir -p "$stage/debian"
+printf 'Source: midiplusplus-linux\nSection: sound\n\nPackage: midiplusplus-linux\nArchitecture: amd64\n' >"$stage/debian/control"
+depends=$(cd "$stage" && dpkg-shlibdeps -O -e"$stage/pkg/usr/bin/midiplusplus")
+cat >"$stage/pkg/DEBIAN/control" <<EOF
 Package: midiplusplus-linux
-Version: 1.0.6-1
+Version: $deb_version
 Architecture: amd64
 Maintainer: MIDI++ Linux port <linux-port@localhost>
 Section: sound
 Priority: optional
-Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libasound2t64, libwayland-client0, libqt6widgets6 (>= 6.10), libqt6gui6 (>= 6.10), libqt6core6t64 (>= 6.10), libqt6network6 (>= 6.10), qt6-wayland
+Depends: ${depends#shlibs:Depends=}, qt6-wayland
 Description: Unofficial native Linux port of MIDI++ piano player
 EOF
-dpkg-deb --root-owner-group --build "$stage/pkg" "$dist/midiplusplus-linux_1.0.6-1_amd64.deb"
+dpkg-deb --root-owner-group --build "$stage/pkg" "$dist/midiplusplus-linux_${deb_version}_amd64.deb"
 app=$stage/AppDir
 mkdir -p "$app"
 cp -a "$stage/pkg/usr" "$app/"
@@ -38,7 +45,7 @@ for lib in "${libraries[@]}"; do
     package=$(dpkg-query -S "$(readlink -f "$lib")" | head -1 | cut -d: -f1)
     packages+=("$package")
 done
-source_dir="$dist/corresponding-source"
+source_dir="$stage/corresponding-source"
 mkdir -p "$source_dir"
 (cd "$source_dir" && "$root/packaging/dependency-sources.sh" "${packages[@]}")
 for package in "${packages[@]}"; do
@@ -47,6 +54,12 @@ done
 mkdir -p "$app/usr/share/common-licenses" "$app/usr/share/doc/type2-runtime"
 cp /usr/share/common-licenses/{GPL-2,GPL-3,LGPL-2.1,LGPL-3,Apache-2.0} "$app/usr/share/common-licenses/"
 tar -xOf "$source_dir/type2-runtime-caf24f9.tar.gz" type2-runtime/LICENSE >"$app/usr/share/doc/type2-runtime/copyright"
+runtime_doc="$app/usr/share/doc/type2-runtime"
+cp packaging/licenses/{musl.COPYRIGHT,mimalloc.MIT} "$runtime_doc/"
+tar -xOf "$source_dir/fuse-3.15.0.tar.xz" fuse-3.15.0/LICENSE >"$runtime_doc/fuse.LICENSE"
+tar -xOf "$source_dir/squashfuse-0.5.2.tar.gz" squashfuse-0.5.2/LICENSE >"$runtime_doc/squashfuse.LICENSE"
+cp /usr/share/doc/libzstd1/copyright "$runtime_doc/zstd.copyright"
+cp /usr/share/doc/zlib1g/copyright "$runtime_doc/zlib.copyright"
 cat >"$app/AppRun" <<'EOF'
 #!/bin/sh
 set -eu
@@ -62,8 +75,10 @@ echo 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  tool' | 
 chmod +x tool
 head -c "$(./tool --appimage-offset)" tool >runtime
 ./tool --appimage-extract >/dev/null
-ARCH=x86_64 ./squashfs-root/AppRun --runtime-file runtime "$app" "$dist/MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage"
+ARCH=x86_64 ./squashfs-root/AppRun --runtime-file runtime "$app" "$dist/MIDIPlusPlus-$release-x86_64.AppImage"
 cd "$root"
-git archive --prefix=MIDIPlusPlus-Linux/ HEAD | gzip >"$dist/MIDIPlusPlus-Linux-source.tar.gz"
+git archive --prefix="MIDIPlusPlus-$release/" HEAD | gzip -n >"$dist/MIDIPlusPlus-$release-source.tar.gz"
+tar -cf "$dist/MIDIPlusPlus-$release-dependency-sources.tar" -C "$stage" corresponding-source
+cp RELEASE-NOTES.md "$dist/"
 cd "$dist"
-sha256sum midiplusplus-linux_1.0.6-1_amd64.deb MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage MIDIPlusPlus-Linux-source.tar.gz corresponding-source/* >SHA256SUMS
+sha256sum RELEASE-NOTES.md midiplusplus-linux_${deb_version}_amd64.deb MIDIPlusPlus-$release-x86_64.AppImage MIDIPlusPlus-$release-source.tar.gz MIDIPlusPlus-$release-dependency-sources.tar >SHA256SUMS

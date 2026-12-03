@@ -15,22 +15,29 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y cmake ninja-build g++ clang qt6-base-dev qt6-wayland libasound2-dev libwayland-dev pkg-config python3 wget git dpkg-dev
       - uses: actions/checkout@v4
+      - name: Instrument matching Qt and libdbus for ThreadSanitizer
+        if: matrix.mode == 'tsan'
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y dbus-daemon libdbus-1-dev libexpat1-dev libxkbcommon-dev libpng-dev libbrotli-dev
+          scripts/build-tsan-deps.sh /tmp/mpp-tsan
       - name: Build and test
         shell: bash
         run: |
           flags=""
           buildtype=Debug
+          options=()
           case "${{ matrix.mode }}" in
             Release) buildtype=Release ;;
             Debug) export CXX=clang++ CC=clang ;;
             asan) flags="-fsanitize=address,undefined -fno-omit-frame-pointer" ;;
-            tsan) flags="-fsanitize=thread -fno-omit-frame-pointer" ;;
+            tsan) flags="-fsanitize=thread -fno-omit-frame-pointer"
+                  options=(-DCMAKE_PREFIX_PATH=/tmp/mpp-tsan/install -DQT_HOST_PATH=/usr) ;;
           esac
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="$buildtype" -DCMAKE_CXX_FLAGS="$flags"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="$buildtype" -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags" "${options[@]}"
           cmake --build build --parallel 2
           if [[ "${{ matrix.mode }}" == tsan ]]; then
-            # System Qt/GLib are not TSan-instrumented. See TESTING.md.
-            ctest --test-dir build --output-on-failure -E '^(gui-ipc|widgets)$'
+            dbus-run-session -- env LD_LIBRARY_PATH=/tmp/mpp-tsan/dbus-san/lib:/tmp/mpp-tsan/install/lib \
+              QT_PLUGIN_PATH=/tmp/mpp-tsan/install/plugins ctest --test-dir build --output-on-failure
           else
             ctest --test-dir build --output-on-failure
           fi
@@ -39,10 +46,10 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           packaging/package.sh
-          dpkg-deb --info dist/*.deb
-          cd dist
+          cd "dist/$(cat VERSION)"
+          dpkg-deb --info ./*.deb
           sha256sum -c SHA256SUMS
-          ./MIDIPlusPlus-Linux-1.0.6-x86_64.AppImage --appimage-extract >/dev/null
+          ./MIDIPlusPlus-*-x86_64.AppImage --appimage-extract >/dev/null
       - uses: actions/upload-artifact@v4
         if: matrix.mode == 'Release'
         with:

@@ -21,15 +21,29 @@ const QDBusArgument &operator>>(const QDBusArgument &arg, Shortcut &key) {
     return arg;
 }
 QString token() { return "mpp" + QUuid::createUuid().toString(QUuid::Id128); }
+QString sessionAddress() {
+    const QString address = qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+    if (!address.isEmpty())
+        return address;
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (!runtime.isEmpty() && QFileInfo::exists(runtime + "/bus"))
+        return "unix:path=" + QString::fromLatin1(QUrl::toPercentEncoding(runtime + "/bus", "/"));
+    return "autolaunch:";
+}
 } // namespace
 Shortcuts::Shortcuts(std::function<void(QString)> a, std::function<void(QString)> s)
-    : activate(std::move(a)), status(std::move(s)) {
+    // Opening the advertised address directly avoids libdbus's global bus registry lock.
+    : connectionName(token()), bus(QDBusConnection::connectToBus(sessionAddress(), connectionName)),
+      activate(std::move(a)), status(std::move(s)) {
     qDBusRegisterMetaType<Shortcut>();
     qDBusRegisterMetaType<QList<Shortcut>>();
     bus.connect(service, root, portal, "Activated", this,
                 SLOT(activated(QDBusObjectPath, QString, qulonglong, QVariantMap)));
 }
-Shortcuts::~Shortcuts() { reset(); }
+Shortcuts::~Shortcuts() {
+    reset();
+    QDBusConnection::disconnectFromBus(connectionName);
+}
 bool Shortcuts::available() const {
     QDBusMessage message =
         QDBusMessage::createMethodCall(service, root, "org.freedesktop.DBus.Properties", "Get");

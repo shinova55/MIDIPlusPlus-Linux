@@ -15,6 +15,8 @@
 namespace {
 
     constexpr uint32_t NONE = UINT32_MAX;
+    // Reserve headroom for absolute clock deadlines at the minimum 0.1x speed.
+    constexpr int64_t maxSongTime = INT64_MAX / 16;
 
     const char* const kGm[128] = {
         "Acoustic Grand Piano","Bright Acoustic Piano","Electric Grand Piano","Honky-tonk Piano","Electric Piano 1","Electric Piano 2","Harpsichord","Clavi","Celesta","Glockenspiel","Music Box","Vibraphone","Marimba","Xylophone","Tubular Bells","Dulcimer",
@@ -271,6 +273,8 @@ namespace {
             int64_t nt = prevNew + static_cast<int64_t>(static_cast<double>(t0 - prevOld) * f);
             if (note && pause > 0.0 && u01(rng) < pause)
                 nt += static_cast<int64_t>((pmin + u01(rng) * (pmax - pmin)) * 1e9);
+            if (nt >= maxSongTime)
+                throw std::runtime_error("Adjusted MIDI duration exceeds the scheduler range");
             nt = std::max(nt, prevNew);
             for (size_t k = i; k < j; ++k)
                 t[k] = nt;
@@ -475,7 +479,7 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
         Cursor& c = cur[ti];
         const double at = baseNs + static_cast<double>(c.tick - baseTick) * nsPerTick;
 
-        if (at >= static_cast<double>(INT64_MAX) / 8)
+        if (at >= static_cast<double>(maxSongTime))
             throw std::runtime_error("MIDI duration exceeds the scheduler range");
         if (c.status == 0xFF) {
             if (c.tempo && !smpte) {

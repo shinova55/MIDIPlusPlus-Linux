@@ -17,7 +17,8 @@ class Shortcuts : public QObject {
   private:
     void request(QString method, QVariantList args, QVariantMap options);
     void reset();
-    QDBusConnection bus = QDBusConnection::sessionBus();
+    QString connectionName;
+    QDBusConnection bus;
     QString session, pending;
     std::function<void(QString)> activate, status;
 };

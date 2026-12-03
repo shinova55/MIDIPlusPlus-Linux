@@ -63,6 +63,7 @@ class Window : public PlaybackWindow {
     QCheckBox autoPitch{"Auto transpose"};
     uint64_t analysisId = 0;
     bool analyzing = false;
+    QThreadPool background;
     QFutureWatcher<std::shared_ptr<Song>> loader;
     std::atomic<bool> cancel{};
     QString pending;
@@ -170,7 +171,7 @@ class Window : public PlaybackWindow {
         cancel = false;
         loading = true;
         LoadOptions opt{cfg.playback.noteHandlingMode, cfg.legit, cfg.midi.DETECT_DRUMS};
-        loader.setFuture(QtConcurrent::run(
+        loader.setFuture(QtConcurrent::run(&background,
             [this, path, opt] { return load_song(path.toStdString(), opt, nullptr, &cancel); }));
     }
     void loaded() {
@@ -262,7 +263,7 @@ class Window : public PlaybackWindow {
                 log("Transposition analysis failed");
             }
         });
-        watcher->setFuture(QtConcurrent::run([song, opt] { return TransposeEngine{}.plan(*song, opt); }));
+        watcher->setFuture(QtConcurrent::run(&background, [song, opt] { return TransposeEngine{}.plan(*song, opt); }));
     }
     void updateLoop() { player.set_loop(loop.currentIndex(), loopA, loopB); }
     void start() {
@@ -378,7 +379,7 @@ class Window : public PlaybackWindow {
             library.setCurrentRow(initial);
     }
     Window() {
-        setWindowTitle("MIDI++ v1.0.6 · Unofficial Linux port");
+        setWindowTitle(QStringLiteral("MIDI++ " MPP_VERSION " · Unofficial Linux port"));
         setAcceptDrops(true);
         resize(940, 580);
         auto dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
@@ -622,8 +623,8 @@ class Window : public PlaybackWindow {
             if (focus && guard.isChecked() && (player.playing() || pitchAdjust.isActive()) &&
                 !focus->sober()) {
                 pitchAdjust.stop();
-                input::close_keyboard();
                 player.pause();
+                input::close_keyboard();
                 log("Paused · Sober lost focus");
             }
         });
@@ -708,10 +709,10 @@ class Window : public PlaybackWindow {
         refresh.stop();
         panic();
         cancel = true;
-        loader.waitForFinished();
         liveInput->stop();
         player.shutdown();
         input::close_keyboard();
+        background.waitForDone();
         save();
     }
     void dragEnterEvent(QDragEnterEvent *e) override {

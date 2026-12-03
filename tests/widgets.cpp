@@ -39,10 +39,18 @@ int main(int argc, char **argv) try {
     theme->setChecked(false);
     checkbox(*window, "Compact")->setChecked(true);
     require(!table->isVisible(), "compact tracks");
+    checkbox(*window, "Auto transpose")->setChecked(true);
+    // Close with analysis outstanding. A subsequent window reloads the shared configuration.
     window.reset();
     window = createWindow();
     require(checkbox(*window, "Compact")->isChecked() && !checkbox(*window, "Dark theme")->isChecked(),
             "settings persistence");
+    QFile invalid(temp.filePath("truncated.mid"));
+    require(invalid.open(QIODevice::WriteOnly), "create truncated MIDI");
+    invalid.write("MThd");
+    invalid.close();
+    window->add({invalid.fileName()});
+    window.reset(); // A failed load must never throw from window teardown.
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
