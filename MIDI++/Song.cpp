@@ -408,6 +408,7 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
     song->path = path;
     song->fileBytes = n;
     song->format = be16(d + pos + 8);
+    if (song->format > 1) throw std::runtime_error("Only synchronous MIDI formats 0 and 1 are supported");
     const uint16_t division = be16(d + pos + 12);
     song->division = division;
     if (!division)
@@ -432,6 +433,7 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
         size_t body = pos + 8;
         size_t avail = std::min(clen, end - body);
         if (!std::memcmp(d + pos, "MTrk", 4)) {
+            if (chunks.size() == UINT16_MAX) throw std::runtime_error("Too many MIDI tracks");
             chunks.push_back({ body, avail });
             trackBytes += avail;
         }
@@ -471,6 +473,8 @@ std::shared_ptr<Song> load_song(const std::filesystem::path& path, const LoadOpt
         Cursor& c = cur[ti];
         const double at = baseNs + static_cast<double>(c.tick - baseTick) * nsPerTick;
 
+        if (at >= static_cast<double>(INT64_MAX) / 8)
+            throw std::runtime_error("MIDI duration exceeds the scheduler range");
         if (c.status == 0xFF) {
             if (c.tempo && !smpte) {
                 baseNs = at;

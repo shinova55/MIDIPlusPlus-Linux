@@ -2,6 +2,9 @@
 #include "Input.hpp"
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#include <cerrno>
 #endif
 #include <algorithm>
 #include <cctype>
@@ -468,6 +471,23 @@ namespace midi {
         j["KEY_MAPPINGS"] = key_mappings;
 
         std::string data = j.dump(4);
+#ifndef _WIN32
+        std::string name = path.string() + ".XXXXXX";
+        int fd = mkstemp(name.data());
+        if (fd < 0) throw ConfigException("Could not create temporary configuration");
+        size_t pos = 0;
+        while (pos < data.size()) {
+            auto bytes = write(fd, data.data() + pos, data.size() - pos);
+            if (bytes < 0 && errno == EINTR) continue;
+            if (bytes <= 0) break;
+            pos += static_cast<size_t>(bytes);
+        }
+        bool complete = pos == data.size() && fsync(fd) == 0;
+        if (close(fd) != 0 || !complete || rename(name.c_str(), path.c_str()) != 0) {
+            unlink(name.c_str());
+            throw ConfigException("Could not write configuration");
+        }
+#else
         std::filesystem::path tmp = path;
         tmp += L".tmp";
         {
@@ -475,17 +495,12 @@ namespace midi {
             if (!f || !f.write(data.data(), static_cast<std::streamsize>(data.size())))
                 throw ConfigException("could not write config.json");
         }
-#ifdef _WIN32
         if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-#else
-        std::error_code error;
-        std::filesystem::rename(tmp, path, error);
-        if (error) {
-#endif
             std::error_code ec;
             std::filesystem::remove(tmp, ec);
             throw ConfigException("could not replace config.json");
         }
+#endif
     }
 
 }

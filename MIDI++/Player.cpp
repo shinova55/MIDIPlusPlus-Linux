@@ -456,6 +456,7 @@ void Player::run() {
             State c;
             {
                 std::lock_guard l(mu_);
+                g = gen_.load(std::memory_order_acquire);
                 c = st_;
                 st_.reseek = false;
                 st_.release = false;
