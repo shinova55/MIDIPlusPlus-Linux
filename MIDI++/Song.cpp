@@ -1,5 +1,5 @@
 #include "Song.hpp"
-#include <windows.h>
+#include <fstream>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -53,26 +53,13 @@ namespace {
     }
 
     std::vector<uint8_t> read_file(const std::filesystem::path& path) {
-        HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-        if (h == INVALID_HANDLE_VALUE)
-            throw std::runtime_error("Unable to open file");
-        LARGE_INTEGER size{};
-        if (!GetFileSizeEx(h, &size) || size.QuadPart > 0x7FFFFFFF) {
-            CloseHandle(h);
-            throw std::runtime_error("File is too big");
-        }
-        std::vector<uint8_t> data(static_cast<size_t>(size.QuadPart));
-        size_t done = 0;
-        bool ok = true;
-        while (ok && done < data.size()) {
-            DWORD got = 0;
-            DWORD want = static_cast<DWORD>(std::min<size_t>(data.size() - done, 64u << 20));
-            ok = ReadFile(h, data.data() + done, want, &got, nullptr) && got;
-            done += got;
-        }
-        CloseHandle(h);
-        if (!ok)
+        std::ifstream file(path, std::ios::binary | std::ios::ate);
+        if (!file) throw std::runtime_error("Unable to open file");
+        const auto size = file.tellg();
+        if (size < 0 || size > INT32_MAX) throw std::runtime_error("Invalid file size");
+        std::vector<uint8_t> data(static_cast<size_t>(size));
+        file.seekg(0);
+        if (!file.read(reinterpret_cast<char*>(data.data()), size))
             throw std::runtime_error("Error reading file");
         return data;
     }

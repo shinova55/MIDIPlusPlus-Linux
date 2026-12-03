@@ -2,7 +2,9 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -36,11 +38,14 @@ struct Delivery {
 };
 
 std::optional<Stroke> parse_key(std::string_view spec);
+#ifdef _WIN32
 std::optional<Stroke> parse_typed(std::string_view spec, HKL layout);
+#endif
 Stroke stroke_for_vk(int vk);
 int parse_vk(std::string_view name);
 std::string key_label(std::string_view name);
 
+#ifdef _WIN32
 void init();
 void shutdown();
 void set_sender(UINT(WINAPI* fn)(UINT, LPINPUT, int));
@@ -59,6 +64,14 @@ uint64_t send_calls();
 Health health();
 Delivery delivery();
 
+#else
+void open_keyboard();
+void close_keyboard();
+bool keyboard_failed();
+using Recorder = void (*)(uint16_t, bool);
+void set_recorder(Recorder);
+
+#endif
 class Batch {
 public:
     explicit Batch(bool force = false);

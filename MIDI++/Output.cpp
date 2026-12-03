@@ -37,7 +37,9 @@ std::wstring short_label(const std::string& spec) {
     return std::wstring(s.begin(), s.end());
 }
 
+#ifdef _WIN32
 HKL g_layout = nullptr;
+#endif
 bool g_typed = false;
 
 void build(Map& map, Fold& fold, Labels& labels, const std::map<std::string, std::string>* keys) {
@@ -48,7 +50,11 @@ void build(Map& map, Fold& fold, Labels& labels, const std::map<std::string, std
             int n = midi::noteNameToMidi(note);
             if (n < 0)
                 continue;
+#ifdef _WIN32
             if (auto s = g_typed ? input::parse_typed(key, g_layout ? g_layout : GetKeyboardLayout(0)) : input::parse_key(key)) {
+#else
+            if (auto s = input::parse_key(key)) {
+#endif
                 map[n] = *s;
                 labels[n] = short_label(key);
             }
@@ -395,6 +401,7 @@ public:
 
     uint64_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
+#ifdef _WIN32
     void begin() override {
         if (users_++)
             return;
@@ -411,6 +418,7 @@ public:
         forced_ = false;
     }
 
+#endif
 private:
     static void frame(input::Batch& b, int a, int c, int d, int e) {
         b.tap_scan(0x37);
@@ -447,6 +455,7 @@ void reload(bool reset) {
     g_keys.configure(b);
 }
 
+#ifdef _WIN32
 void set_layout(HKL layout) {
     input::Batch b(true);
     if (layout == g_layout)
@@ -458,6 +467,7 @@ void set_layout(HKL layout) {
     }
 }
 
+#endif
 void calibrate_volume() {
     input::Batch b;
     g_keys.calibrate(b);

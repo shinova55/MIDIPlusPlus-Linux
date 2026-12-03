@@ -5,12 +5,16 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <condition_variable>
+#include <functional>
 #include <thread>
 
 class Player {
 public:
+#ifdef _WIN32
     enum Event : WPARAM { Ended = 1 };
 
+#endif
     struct Tracks {
         std::shared_ptr<out::Activity[]> live;
         size_t count = 0;
@@ -21,7 +25,11 @@ public:
     Player(const Player&) = delete;
     Player& operator=(const Player&) = delete;
 
+#ifdef _WIN32
     void start(HWND notify, UINT message);
+#else
+    void start(std::function<void()> ended = {});
+#endif
     void shutdown();
 
     void load(std::shared_ptr<const Song> song, int64_t at = 0);
@@ -96,10 +104,15 @@ private:
     std::array<std::atomic<uint64_t>, 2> mask_{};
     std::array<std::atomic<uint32_t>, 128> hits_{};
     std::array<std::atomic<uint8_t>, 65536> enabled_;
+#ifdef _WIN32
     HANDLE wake_ = nullptr;
     HANDLE timer_ = nullptr;
     HWND notify_ = nullptr;
     UINT message_ = 0;
+#else
+    std::condition_variable wake_;
+    std::function<void()> ended_;
+#endif
     std::thread thread_;
     int64_t freq_ = 1;
     int64_t margin_ = 0;

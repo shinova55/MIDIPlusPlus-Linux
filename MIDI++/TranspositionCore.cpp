@@ -473,12 +473,18 @@ struct Layout {
 
 Layout make_layout(const std::map<std::string, std::string>& keys, bool typed) {
     Layout l;
+#ifdef _WIN32
     const HKL hkl = typed ? GetKeyboardLayout(0) : nullptr;
+#endif
     for (const auto& [note, key] : keys) {
         const int n = midi::noteNameToMidi(note);
         if (n < 0)
             continue;
+#ifdef _WIN32
         const std::optional<input::Stroke> s = typed ? input::parse_typed(key, hkl) : input::parse_key(key);
+#else
+        const auto s = input::parse_key(key);
+#endif
         if (!s || !*s)
             continue;
         l.mapped[n] = true;

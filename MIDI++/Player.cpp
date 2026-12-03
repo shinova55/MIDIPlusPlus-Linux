@@ -1,6 +1,8 @@
 #include "Player.hpp"
+#ifdef _WIN32
 #include <avrt.h>
 #include <timeapi.h>
+#endif
 #include <algorithm>
 #include <vector>
 
@@ -9,6 +11,7 @@
 
 Player* g_player = nullptr;
 
+#ifdef _WIN32
 namespace {
     void name_thread(const wchar_t* name) {
         using Fn = HRESULT(WINAPI*)(HANDLE, PCWSTR);
@@ -22,20 +25,33 @@ Player::Player() {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     freq_ = f.QuadPart;
+#else
+Player::Player() {
+    freq_ = 1000000000;
+#endif
     for (auto& e : enabled_)
         e.store(1, std::memory_order_relaxed);
+#ifdef _WIN32
     wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+#endif
 }
 
 Player::~Player() {
     shutdown();
+#ifdef _WIN32
     if (wake_)
         CloseHandle(wake_);
+#endif
 }
 
+#ifdef _WIN32
 void Player::start(HWND notify, UINT message) {
     notify_ = notify;
     message_ = message;
+#else
+void Player::start(std::function<void()> ended) {
+    ended_ = std::move(ended);
+#endif
     if (!thread_.joinable())
         thread_ = std::thread(&Player::run, this);
 }
@@ -43,15 +59,22 @@ void Player::start(HWND notify, UINT message) {
 void Player::shutdown() {
     if (!thread_.joinable())
         return;
-    quit_.store(true);
-    bump();
+    {
+        std::lock_guard lock(mu_);
+        quit_.store(true);
+        bump();
+    }
     thread_.join();
 }
 
 int64_t Player::now() const {
+#ifdef _WIN32
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
     return t.QuadPart;
+#else
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
 }
 
 int64_t Player::pos_at(const State& s, int64_t qpc) const {
@@ -68,12 +91,16 @@ int Player::effective_batch(const State& s) {
 
 void Player::bump() {
     gen_.fetch_add(1, std::memory_order_acq_rel);
+#ifdef _WIN32
     SetEvent(wake_);
+#else
+    wake_.notify_one();
+#endif
 }
 
 void Player::load(std::shared_ptr<const Song> song, int64_t at) {
     const size_t count = song ? song->tracks.size() : 0;
-    std::shared_ptr<out::Activity[]> live = count ? std::make_shared<out::Activity[]>(count) : nullptr;
+    std::shared_ptr<out::Activity[]> live = count ? std::make_shared_for_overwrite<out::Activity[]>(count) : nullptr;
     std::lock_guard l(mu_);
     st_.live = std::move(live);
     st_.liveCount = count;
@@ -247,6 +274,7 @@ void Player::release() {
 }
 
 bool Player::wait_until(int64_t target, uint64_t seen) {
+#ifdef _WIN32
     for (;;) {
         int64_t t0 = now();
         int64_t rem = target - t0;
@@ -277,9 +305,15 @@ bool Player::wait_until(int64_t target, uint64_t seen) {
         }
         return true;
     }
+#else
+    std::unique_lock lock(mu_);
+    const auto deadline = std::chrono::steady_clock::time_point(std::chrono::nanoseconds(target));
+    return !wake_.wait_until(lock, deadline, [&]{ return gen_.load() != seen || quit_.load(); });
+#endif
 }
 
 void Player::run() {
+#ifdef _WIN32
     name_thread(L"MIDI++ playback");
     DWORD task = 0;
     HANDLE av = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
@@ -300,6 +334,7 @@ void Player::run() {
     est_ = (coarse ? 2000 : 850) * us;
     margin_ = std::clamp(est_ + 150 * us, minMargin_, maxMargin_);
 
+#endif
     std::shared_ptr<const Song> song;
     std::shared_ptr<out::Activity[]> live;
     size_t liveCount = 0;
@@ -366,6 +401,7 @@ void Player::run() {
             pedalOut[w] = 0;
         }
         for (uint32_t j : song->pedals) {
+            if (gen_.load() != seen) return;
             if (j >= idx)
                 break;
             const uint32_t e = song->ev[j];
@@ -378,6 +414,7 @@ void Player::run() {
         if (!song->len.empty() && idx) {
             size_t j = song->index_at(at - 20'000'000'000);
             for (; j < idx; ++j) {
+                if (gen_.load() != seen) return;
                 if (Song::kind(song->ev[j]) != Song::On)
                     continue;
                 const int64_t left = song->t[j] + static_cast<int64_t>(song->len[j]) * 1'000'000 - at;
@@ -454,7 +491,7 @@ void Player::run() {
                 input::Stroke key = input::stroke_for_vk(input::parse_vk(c.transpose > 0 ? at.TRANSPOSE_UP_KEY : at.TRANSPOSE_DOWN_KEY));
                 for (int i = 0, n = std::abs(c.transpose); i < n && key; ++i) {
                     // sleep before arrowsend to fix off-by-1 error
-                    Sleep(50);
+                    if (!wait_until(now() + freq_ / 20, seen)) break;
                     input::Batch b;
                     b.tap(key);
                 }
@@ -472,7 +509,12 @@ void Player::run() {
         }
 
         if (!song || !s.playing) {
+#ifdef _WIN32
             WaitForSingleObject(wake_, INFINITE);
+#else
+            std::unique_lock lock(mu_);
+            wake_.wait(lock, [&]{ return gen_.load() != seen || quit_.load(); });
+#endif
             continue;
         }
 
@@ -495,8 +537,12 @@ void Player::run() {
                     ended = true;
                 }
             }
+#ifdef _WIN32
             if (ended && notify_)
                 PostMessageW(notify_, message_, Ended, 0);
+#else
+            if (ended && ended_) ended_();
+#endif
             continue;
         }
 
@@ -516,7 +562,7 @@ void Player::run() {
         const int64_t q = now();
         const int64_t p = pos_at(s, q);
         size_t end = idx;
-        while (end < n && times[end] <= p)
+        while (end < n && end - idx < 256 && times[end] <= p && (s.loop != 2 || times[end] < s.loopB))
             ++end;
         uint64_t played = 0;
         {
@@ -564,15 +610,19 @@ void Player::run() {
         lastBatch = q;
         publish();
         notes_.fetch_add(played, std::memory_order_relaxed);
+#ifdef _WIN32
         while (!input::wait_room(10) && gen_.load(std::memory_order_relaxed) == seen && !quit_.load(std::memory_order_relaxed)) {
         }
+#endif
     }
 
     silence();
+#ifdef _WIN32
     if (coarse)
         timeEndPeriod(1);
     CloseHandle(timer_);
     timer_ = nullptr;
     if (av)
         AvRevertMmThreadCharacteristics(av);
+#endif
 }

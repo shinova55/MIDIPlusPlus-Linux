@@ -1,6 +1,8 @@
 #include "config.hpp"
 #include "Input.hpp"
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -473,7 +475,13 @@ namespace midi {
             if (!f || !f.write(data.data(), static_cast<std::streamsize>(data.size())))
                 throw ConfigException("could not write config.json");
         }
+#ifdef _WIN32
         if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+#else
+        std::error_code error;
+        std::filesystem::rename(tmp, path, error);
+        if (error) {
+#endif
             std::error_code ec;
             std::filesystem::remove(tmp, ec);
             throw ConfigException("could not replace config.json");

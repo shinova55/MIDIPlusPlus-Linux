@@ -31,7 +31,9 @@ public:
 
 Sink& sink(Mode m);
 void reload(bool reset = true);
+#ifdef _WIN32
 void set_layout(HKL layout);
+#endif
 void calibrate_volume();
 const char* mode_name(Mode m);
 uint64_t dropped();
