@@ -24,3 +24,11 @@ Load resources/diagnostic-50s.mid directly or run `midiplusplus --diagnostic-lon
 | 40.4–50 s | Two-track finale at 100 BPM | Melody and harmony play together, followed by silence |
 
 During later testing, switch away mid-chord and check for silence, automatic pause and explicit resumption. Seek forward and backward, change speed, pause/resume, close the player while holding notes and check for lingering notes or modifiers. Test personal multitrack and Black MIDI files separately for missing or delayed game notes. Measure long-duration drift against a reference over an extended song. All these in-game observations are pending. The tests and measurements in benchmarks/RESULTS.md describe the Linux engine.
+
+## Build and package matrix, 2026-12-03
+
+Eight CTest cases passed with GCC Release, Clang Debug and GCC ASan/UBSan on the target system. The GUI tests exercise file loading, playlist persistence, theme and compact mode, mute/solo control changes, seek, panic and IPC. Transport tests cover held-note restoration, A–B looping, track selection, speed changes and cancellation during dense dispatch. The diagnostic fixture test checks all 50 seconds, track count, note count, tempo map and pedal events.
+
+Six cases passed in the separate GCC TSan build. Two GUI tests (gui-ipc and widgets) reported issues involving QDBusConnection, posted Qt events, GLib and QThread lifetime with distro libraries lacking TSan instrumentation. An application-only rerun ignoring uninstrumented modules still reported QThread lifetime findings. An instrumented Qt/GLib/D-Bus environment is needed to resolve the GUI findings. The CI TSan job covers core playback, parser, timing, transport, ALSA sequencer and fixture validation. Other jobs exercise the GUI.
+
+Both extracted package payloads loaded the long score in an isolated Ubuntu 26.04 filesystem without access to input hardware. IPC reported 307 events, zero submitted keys, and idle playback. Both handled panic and orderly termination. The AppImage also executed directly on Pop!_OS. Debian installation was simulated with apt. Physical USB hardware and desktop portal shortcut registration remain unverified.

@@ -9,12 +9,12 @@ jobs:
       matrix:
         mode: [Release, Debug, asan, tsan]
     steps:
-      - uses: actions/checkout@v4
       - name: Install build tools
         run: |
           sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y cmake ninja-build g++ clang qt6-base-dev qt6-wayland libasound2-dev libwayland-dev pkg-config python3 wget git dpkg-dev
+      - uses: actions/checkout@v4
       - name: Build and test
         shell: bash
         run: |
@@ -28,7 +28,12 @@ jobs:
           esac
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="$buildtype" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build --parallel 2
-          ctest --test-dir build --output-on-failure
+          if [[ "${{ matrix.mode }}" == tsan ]]; then
+            # System Qt/GLib are not TSan-instrumented. See TESTING.md.
+            ctest --test-dir build --output-on-failure -E '^(gui-ipc|widgets)$'
+          else
+            ctest --test-dir build --output-on-failure
+          fi
       - name: Package and validate
         if: matrix.mode == 'Release'
         run: |
