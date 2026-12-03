@@ -54,3 +54,7 @@ cmake --build build-tsan-full --parallel
 dbus-run-session -- env LD_LIBRARY_PATH="$deps/dbus-san/lib:$deps/install/lib" \
   QT_PLUGIN_PATH="$deps/install/plugins" ctest --test-dir build-tsan-full --output-on-failure
 ```
+
+Both packages loaded the 50-second diagnostic from their installed resource paths in an isolated Ubuntu 26.04 filesystem assembled with mmdebstrap. The Debian executable and extracted AppImage each reported 307 events, zero key edges and idle playback, accepted IPC panic and exited on SIGTERM. The AppImage also executed directly on Pop!_OS and detected COSMIC focus support. The executable in both formats matched the Release build byte for byte.
+
+Apt resolved the Debian dependencies on the target host. In a disposable filesystem overlay with a copy of the host package database, dpkg installed the previous 1.0.6-1 package, upgraded it to 1.0.6+linux.1-1, and removed it. The executable disappeared and a per-user configuration marker remained. System triggers were deferred for this isolated test. The release manifest covers the packages, application and dependency sources, and release notes.

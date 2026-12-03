@@ -16,6 +16,8 @@ All eight automated cases passed in GCC Release, Clang Debug, AddressSanitizer w
 
 On a Ryzen 5 5600 the Release build loaded five million channel events (2.5 million notes) in 108.7 ms with 80 MiB peak RSS. At 100 notes/s the internal recorder observed all 500 scheduled strikes with 0.061 ms p95 lateness. Dense cancellation ended with all keys up in 0.036 ms. These figures describe synthetic workloads.
 
+Both binary formats passed an isolated Ubuntu 26.04 diagnostic load, IPC panic and shutdown check. The Debian package passed installation, upgrade from 1.0.6-1, and removal in an isolated copy of the target package environment.
+
 ## Known limitations
 
 The kernel delivers virtual input to the focused seat. Focus changes and keyboard delivery are asynchronous. Outside COSMIC, manual targeting requires a configured emergency shortcut and explicit activation. The Linux client uses US physical key positions. Windows Typed output and MidiConnect remain outside this release. The original duration table cutoff above four million events limits held-note restoration after a seek. A synthetic loader benchmark measures internal throughput. Extreme Black MIDI registration, quantitative long-duration in-game drift, physical MIDI hardware and cross-distribution compatibility need separate validation.
