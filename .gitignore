@@ -8,3 +8,16 @@ Release/
 
 /build*/
 /dist/
+
+# Personal libraries, runtime state and local credentials
+*.[mM][iI][dD]
+*.[mM][iI][dD][iI]
+!/resources/diagnostic.mid
+!/resources/diagnostic-50s.mid
+/config.json
+/playlists/
+/logs/
+*.log
+.env
+.env.*
+*.core

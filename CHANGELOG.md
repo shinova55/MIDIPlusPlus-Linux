@@ -13,3 +13,5 @@ First unofficial Linux release. Extended manual acceptance passed on Pop!_OS/COS
 ## v1.0.6-linux.2 · 2026-12-04
 
 Added selectable upstream MidiConnect output for files and ALSA input, pending receiver cleanup on guarded reactivation, keypad-frame regression tests and a virtual-port disconnect test. Added native System, Light and Dark appearance choices and extended same-user Unix controller commands for library selection, time, speed and output status. This revision retains the existing engine, scheduler and transport backends.
+
+Public acceptance confirmed both outputs in Sober, including MidiConnect receiver recovery after focus loss, dense file playback, transport and persistent appearance. The verified Linux.2 binary/source set remains tied to e13fe47. Physical MIDI hardware testing remains open.
