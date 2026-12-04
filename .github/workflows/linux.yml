@@ -45,6 +45,7 @@ jobs:
         if: matrix.mode == 'Release'
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          DEBIAN_FRONTEND=noninteractive apt-get install -y file desktop-file-utils
           packaging/package.sh
           cd "dist/$(cat VERSION)"
           dpkg-deb --info ./*.deb
