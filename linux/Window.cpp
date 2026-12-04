@@ -420,8 +420,18 @@ class Window : public PlaybackWindow {
         log("Stopped");
     }
     bool control(QString command) override {
-        if (command == "panic" || command == "stop")
+        if (command == "panic" || command == "stop") {
+            // A previous focus loss can leave receiver-side state pending after uinput closes.
+            if (cfg.playback.output == out::Mode::MidiConnect && guard.isChecked() && focus->sober() &&
+                out::receiver_needs_reset()) {
+                try {
+                    input::open_keyboard();
+                } catch (const std::exception &e) {
+                    log(e.what());
+                }
+            }
             panic();
+        }
         else if (command == "play-pause") {
             if (arm.isActive() || pitchAdjust.isActive() || player.playing()) {
                 pitchAdjust.stop();

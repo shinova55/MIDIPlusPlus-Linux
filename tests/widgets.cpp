@@ -35,6 +35,10 @@ int main(int argc, char **argv) try {
     require(state()["position_ns"].toInteger() > 0, "seek");
     window->control("panic");
     require(state()["position_ns"].toInteger() == 0, "panic position");
+    auto *output = window->findChild<QComboBox *>("outputMode");
+    require(output, "missing output selector");
+    output->setCurrentIndex(1);
+    require(state()["output_mode"] == "MidiConnect" && !state()["playing"].toBool(), "output switch");
     auto *theme = window->findChild<QComboBox *>("appearance");
     require(theme && theme->count() == 3, "theme choices");
     theme->setCurrentIndex(2);
@@ -48,6 +52,7 @@ int main(int argc, char **argv) try {
     window = createWindow();
     require(checkbox(*window, "Compact")->isChecked() && window->findChild<QComboBox *>("appearance")->currentIndex() == 1,
             "settings persistence");
+    require(state()["output_mode"] == "MidiConnect", "output persistence");
     QFile invalid(temp.filePath("truncated.mid"));
     require(invalid.open(QIODevice::WriteOnly), "create truncated MIDI");
     invalid.write("MThd");

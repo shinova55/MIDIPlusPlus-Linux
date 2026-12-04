@@ -29,6 +29,9 @@ public:
     virtual void end() {}
 };
 
+#ifndef _WIN32
+bool receiver_needs_reset();
+#endif
 Sink& sink(Mode m);
 void reload(bool reset = true);
 #ifdef _WIN32

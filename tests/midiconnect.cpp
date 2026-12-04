@@ -79,6 +79,21 @@ int main() try {
     for (int v : {80,0})
         for (int i=0; i<48; ++i) limited.emplace_back(i,v);
     expect(limited);
+    {
+        input::Batch batch;
+        sink.on(batch, 0, 55, 60);
+        sink.commit(batch);
+    }
+    input::set_recorder(nullptr); // The focus guard closed the only output.
+    {
+        input::Batch batch;
+        sink.reset(batch);
+    }
+    if (!out::receiver_needs_reset()) throw std::runtime_error("lost receiver state on focus loss");
+    input::set_recorder(observe);
+    input::close_keyboard(true);
+    expect({{55,60},{55,0}});
+    if (out::receiver_needs_reset()) throw std::runtime_error("receiver reset incomplete");
     auto s = std::make_shared<Song>();
     s->tracks.resize(1);
     s->t = {0,0,5000000000,5000000000};

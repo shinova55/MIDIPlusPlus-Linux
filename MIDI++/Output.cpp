@@ -387,12 +387,19 @@ public:
 
     void reset(input::Batch& b) override {
         if (!b.live()) return;
+        bool uncertain = false;
+#ifndef _WIN32
+        // A failed write may have lost the tail of a note-off or pedal frame.
+        const auto failures = input::write_failures();
+        uncertain = failures != lastFailureCount_;
+        lastFailureCount_ = failures;
+#endif
         for (int n = 0; n < 128; ++n)
-            if (held_[n]) {
+            if (held_[n] || uncertain) {
                 frame(b, n / 12, n % 12, 0, 0);
                 held_[n] = 0;
             }
-        if (pedalOn_)
+        if (pedalOn_ || uncertain)
             frame(b, 11, 11, 0, 0);
         pedalOn_ = false;
     }
@@ -402,6 +409,12 @@ public:
     }
 
     uint64_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
+#ifndef _WIN32
+    bool pendingReset() const {
+        return pedalOn_ || input::write_failures() != lastFailureCount_ ||
+               std::any_of(held_.begin(), held_.end(), [](auto count) { return count != 0; });
+    }
+#endif
 
 #ifdef _WIN32
     void begin() override {
@@ -432,6 +445,9 @@ private:
 
     static constexpr int kMaxOns = 48;
     std::array<uint8_t, 128> held_{};
+#ifndef _WIN32
+    uint64_t lastFailureCount_ = 0;
+#endif
     bool pedalOn_ = false, forced_ = false;
     int users_ = 0, batchOns_ = 0;
     std::atomic<uint64_t> dropped_{ 0 };
@@ -441,6 +457,13 @@ Keys g_keys;
 MidiConnect g_connect;
 
 }
+
+#ifndef _WIN32
+bool receiver_needs_reset() {
+    input::Batch lock;
+    return g_connect.pendingReset();
+}
+#endif
 
 Sink& sink(Mode m) {
     if (m == Mode::MidiConnect)
@@ -452,7 +475,10 @@ void reload(bool reset) {
     input::Batch b(true);
     if (reset) {
         g_keys.reset(b);
-        g_connect.reset(b);
+#ifndef _WIN32
+        if (midi::Config::getInstance().playback.output == Mode::MidiConnect)
+#endif
+            g_connect.reset(b);
     }
     g_keys.configure(b);
 }
