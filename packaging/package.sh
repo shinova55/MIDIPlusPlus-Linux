@@ -10,8 +10,8 @@ git diff --quiet HEAD -- || { echo "Commit source changes before packaging" >&2;
 mkdir -p "$dist"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-cmake --build build --parallel
-cmake --install build --prefix "$stage/pkg/usr"
+cmake --build "${BUILD_DIR:-build}" --parallel
+cmake --install "${BUILD_DIR:-build}" --prefix "$stage/pkg/usr"
 mkdir "$stage/pkg/DEBIAN"
 mkdir -p "$stage/debian"
 printf 'Source: midiplusplus-linux\nSection: sound\n\nPackage: midiplusplus-linux\nArchitecture: amd64\n' >"$stage/debian/control"
