@@ -9,3 +9,7 @@ Added the 50-second diagnostic and passage guide after the first partially succe
 ## v1.0.6-linux.1 · 2026-12-04
 
 First unofficial Linux release. Extended manual acceptance passed on Pop!_OS/COSMIC/Wayland with Sober. Window shutdown waits for both parsing and transposition jobs after stopping playback and releasing keys. The portal owns its session-bus connection. Duration validation reserves room for scheduling at 0.1× speed. The release packages carry the Linux revision, full license notices and matching source archives.
+
+## v1.0.6-linux.2 · 2026-12-04
+
+Added selectable upstream MidiConnect output for files and ALSA input, pending receiver cleanup on guarded reactivation, keypad-frame regression tests and a virtual-port disconnect test. Added native System, Light and Dark appearance choices and extended same-user Unix controller commands for library selection, time, speed and output status. This revision retains the existing engine, scheduler and transport backends.

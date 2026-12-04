@@ -1,25 +1,13 @@
-# MIDI++ v1.0.6-linux.1
-December 4, 2026 · First unofficial native Linux release
+# MIDI++ v1.0.6-linux.2
 
-MIDI++ plays MIDI files through the focused Roblox piano in Sober. This port of Zephkek's v1.0.6 keeps the C++ parser, tempo map, note pairing, track processing and transposition engine. A dedicated playback worker uses monotonic deadlines and sends keyboard events through Linux uinput. Playback works offline.
+Unofficial Linux release · December 4, 2026 · based on Zephkek MIDI++ v1.0.6
 
-## Features and compatibility
+Select Keys or MidiConnect for file playback and ALSA input. MidiConnect carries pitch, release, velocity and sustain in the upstream keypad format. Stop, output changes and disconnects release tracked receiver state when delivery is available. The focus guard pauses output on focus loss. Return to the same receiver before rearming or invoking guarded panic to flush deferred note-offs. The status command reports encoder batch drops and uinput write failures.
 
-- Load songs from the library or drop MIDI files into the Qt 6 window. Change tempo and key, mute or solo tracks, select sustain behavior, seek, pause, resume and repeat a song or A–B section.
-- Use COSMIC focus monitoring to pause on focus loss. Global controls on the tested COSMIC desktop use compositor shortcuts bound to local IPC. Panic cancels playback and releases the virtual keyboard.
-- Use the LCD, activity meters, velocity curve editor, light/dark themes and compact view. ALSA sequencer input is optional.
-- The desktop acceptance session covered Pop!_OS 26.04 x86-64, COSMIC/Wayland and Roblox through Sober. The tester confirmed individual notes, simultaneous chords, fast repeats, sustain, tempo and duration changes, longer files, speed adjustment, seeking, pause/resume, global hotkeys, focus-loss pause, emergency stop and stuck-key prevention.
+Qt offers System, Light and Dark appearance with persistent settings and a palette fallback for platforms that ignore explicit color-scheme hints. Local controllers can list and select songs, read time and speed, seek precisely and change speed through the same-user Unix socket. Existing shortcuts remain available.
 
-## Release verification and performance
+Install the Debian package or use the x86-64 AppImage on a compatible Linux system. The build requires Qt 6.8 or later. Both packages include the diagnostic scores. README.md covers setup, upgrade and control syntax.
 
-All eight automated cases passed in GCC Release, Clang Debug, AddressSanitizer with UndefinedBehaviorSanitizer, and ThreadSanitizer. The two GUI cases each completed ten additional TSan runs. The shortcut portal now owns a private D-Bus connection, and the window drains its parsing and transposition work on exit after releasing the virtual keyboard.
+On the Ryzen 5 5600, five million synthetic MIDI events loaded in 114.0 ms median at about 80 MiB RSS. The 100 notes/s recorder observed all 500 strikes in each run with a median run p95 of 0.0606 ms. See benchmarks/RESULTS.md for paired measurements against Linux.1.
 
-On a Ryzen 5 5600 the Release build loaded five million channel events (2.5 million notes) in 108.7 ms with 80 MiB peak RSS. At 100 notes/s the internal recorder observed all 500 scheduled strikes with 0.061 ms p95 lateness. Dense cancellation ended with all keys up in 0.036 ms. These figures describe synthetic workloads.
-
-Both binary formats passed an isolated Ubuntu 26.04 diagnostic load, IPC panic and shutdown check. The Debian package passed installation, upgrade from 1.0.6-1, and removal in an isolated copy of the target package environment.
-
-## Known limitations
-
-The kernel delivers virtual input to the focused seat. Focus changes and keyboard delivery are asynchronous. Outside COSMIC, manual targeting requires a configured emergency shortcut and explicit activation. The Linux client uses US physical key positions. Windows Typed output and MidiConnect remain outside this release. The original duration table cutoff above four million events limits held-note restoration after a seek. A synthetic loader benchmark measures internal throughput. Extreme Black MIDI registration, quantitative long-duration in-game drift, physical MIDI hardware and cross-distribution compatibility need separate validation.
-
-See README.md for installation and upgrades, TESTING.md for test coverage and benchmarks/RESULTS.md for methodology and measurements. The release directory contains both binary formats, application source, dependency sources and SHA256SUMS.
+Automated protocol checks exercise a mock receiver. In-game MidiConnect reception, Num Lock behavior, and physical USB keyboards await supervised acceptance. The historical Linux.1 Sober acceptance covers ordinary Keys output. MidiConnect has a 48-onset dispatch cap and provides no acknowledgement from the receiver. CC66 emulation is available in Keys mode.

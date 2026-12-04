@@ -1,5 +1,20 @@
 # Native Linux measurements
 
+## v1.0.6-linux.2 · December 4, 2026
+
+On the same Pop!_OS Ryzen 5 5600 host, GCC 15.2 Release (`-O3 -DNDEBUG`), the original and new binaries read the same cached five-million-channel-event file. Freshly generated fixture bytes matched the original. Five paired runs alternated Linux.1 then Linux.2. Three further pairs ran the original five-second, 100 notes/s recorder benchmark. The table gives medians across runs, including the median of the three per-run p95 values.
+
+| Metric | Linux.1 published run | Linux.1 paired rerun | Linux.2 |
+|---|---:|---:|---:|
+| Five-million-event load (ms) | 108.708 | 111.831 | 113.997 |
+| Peak RSS (KiB, median per process) | 81,868 | 81,728 | 81,964 |
+| Internal scheduling p95 (ms) | 0.061 | 0.0608 | 0.0606 |
+| Recorded strikes per run | 500/500 | 500/500 | 500/500 |
+
+Individual paired load times in ms were 111.831/113.997, 109.165/110.937, 114.156/109.924, 110.261/115.099 and 115.047/115.742. The current median was 1.9% slower than the contemporaneous baseline, with overlapping ranges. The parser and fixture generator are identical across the tags. Individual Linux.2 scheduling p95s were 0.0600, 0.0606 and 0.0623 ms. These samples establish a comparison on this host, without a claim of a speedup or a general latency bound.
+
+Single Linux.2 runs at 1,000, 10,000, 100,000 and one million events took 0.096, 0.287, 3.075 and 28.278 ms and used 4,828, 4,920, 6,436 and 23,672 KiB peak RSS. Five million channel events represent 2.5 million notes. Dense cancellation took 0.049 ms. Offscreen IPC during the large load took 0.114 ms median, 0.164 ms p95 and 23.156 ms maximum across 85 samples. The benchmark uses the normal Keys sink with a recorder. It does not measure keypad frame throughput, desktop input delivery, USB latency or in-game reception.
+
 ## v1.0.6-linux.1 release run · December 4, 2026
 
 Pop!_OS 26.04 x86-64, Ryzen 5 5600 (6 cores, 12 threads), 31 GiB usable RAM, GeForce RTX 3060 Ti, GCC 15.2, Qt 6.10.2. CMake Release used `-O3 -DNDEBUG` and ordinary thread scheduling. Each row is one fresh process reading a freshly generated, cached SMF 0 file. Counts exclude the end-of-track marker. Each note has one note-on and one note-off.

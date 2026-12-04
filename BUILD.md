@@ -1,6 +1,6 @@
 # Build on Pop!_OS 26.04 x86-64
 
-The target host provided GCC 15.2, Qt 6.10.2, ALSA 1.2.15.3 and Wayland 1.26. The commands below use package names from its resolute repositories.
+The target host provided GCC 15.2, Qt 6.10.2 (minimum 6.8 for desktop color-scheme selection), ALSA 1.2.15.3 and Wayland 1.26. The commands below use package names from its resolute repositories.
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config qt6-base-dev qt6-wayland libasound2-dev libwayland-dev python3
@@ -10,7 +10,7 @@ ctest --test-dir build --output-on-failure
 build/midiplusplus
 ```
 
-For Clang select CC=clang and CXX=clang++ before configuring a fresh build directory. Windows continues to use MIDI++.sln. For release artifacts run `packaging/package.sh` from a committed source tree with git, wget, dpkg-deb, qmake6 and sha256sum available. Packaging downloads a SHA-256 pinned appimagetool. Playback runs offline. The Linux executable, generated protocols and all application code are built from source. Archive the matching source with every distribution.
+For Clang select CC=clang and CXX=clang++ before configuring a fresh build directory. Windows continues to use MIDI++.sln. Set BUILD_DIR to select a separate configured Release tree. For release artifacts run `packaging/package.sh` from a committed source tree with git, wget, dpkg-deb, qmake6 and sha256sum available. Packaging downloads a SHA-256 pinned appimagetool. Playback runs offline. The Linux executable, generated protocols and all application code are built from source. Archive the matching source with every distribution.
 
 ## Device access
 
@@ -29,6 +29,6 @@ Packaging also requires Debian source indexes (deb-src) for the distribution pac
 
 Extract the application source archive and run the CMake instructions above to build the release executable. The matching dependency archive contains Ubuntu source control files, upstream tarballs and Debian packaging patches. Use `dpkg-source -x PACKAGE.dsc` alongside its tarballs. The runtime archive includes its build scripts and patches. AppImage libraries load dynamically from usr/lib. To use a compatible modified library, extract the AppImage, replace the library in squashfs-root/usr/lib, and run squashfs-root/AppRun. The Debian build uses system libraries. Qt's open-source notices, protocol licenses and the application's GPL-3.0 text accompany the payloads.
 
-To recreate the distributable source archives, run packaging/package.sh in a committed Git checkout. For an extracted application source tree, initialize a local repository and commit the extracted sources before building. The release files are written to dist/v1.0.6-linux.1/.
+To recreate the distributable source archives, run packaging/package.sh in a committed Git checkout. For an extracted application source tree, initialize a local repository and commit the extracted sources before building. The release files are written to dist/v1.0.6-linux.2/.
 
 To rebuild the AppImage loader with a modified libfuse, extract the supplied type2-runtime, libfuse and squashfuse source archives. The runtime BUILD.md and scripts/docker/Dockerfile specify its build environment. The runtime's scripts/common/install-dependencies.sh applies its FUSE patch and builds the static libraries before scripts/build-runtime.sh links the loader. Pass the resulting x86-64 runtime to appimagetool using the same `--runtime-file` option as packaging/package.sh.

@@ -36,3 +36,5 @@ Release packaging completed. The versioned directory dist/v1.0.6-linux.1 contain
 
 ## v1.0.6-linux.2 development
 Based on 0f3801a on feature/linux.2. File and ALSA playback now share selectable Keys/MidiConnect output. The encoder/recorder test covers full keypad frames, overflow counters, partial pedal values, transport and cleanup. GCC Release passed all nine cases at this checkpoint. Real receiver and physical keyboard acceptance remain pending.
+
+The Linux.2 feature commits include three persisted Qt appearance modes, validated same-user controller IPC, ALSA channel/pedal/source-loss regression tests, deferred receiver cleanup and a native palette fallback. All nine CTest cases passed in GCC Release, Clang 21 Debug, GCC ASan/UBSan and TSan with instrumented Qt and libdbus. Five matched large-file runs yielded 113.997 ms median and 81,964 KiB median peak RSS. All three scheduling runs recorded 500 strikes, with median run p95 of 0.0606 ms. The native build tree is build-linux2 and the designated distribution directory is dist/v1.0.6-linux.2. Physical MIDI hardware and a compatible in-game MidiConnect receiver remain pending.
