@@ -353,7 +353,7 @@ private:
 class MidiConnect final : public Sink {
 public:
     void on(input::Batch& b, int, int note, int vel, uint32_t) override {
-        if (note < 0 || note > 127)
+        if (!b.live() || note < 0 || note > 127)
             return;
         if (batchOns_ >= kMaxOns) {
             dropped_.fetch_add(1, std::memory_order_relaxed);
@@ -367,7 +367,7 @@ public:
     }
 
     void off(input::Batch& b, int, int note) override {
-        if (note < 0 || note > 127 || !held_[note])
+        if (!b.live() || note < 0 || note > 127 || !held_[note])
             return;
         --held_[note];
         frame(b, note / 12, note % 12, 0, 0);
@@ -375,8 +375,9 @@ public:
 
     void pedal(input::Batch& b, int value, bool) override {
         value = std::clamp(value, 0, 127);
+        if (!b.live()) return;
         frame(b, 11, 11, value / 12, value % 12);
-        pedalOn_ = value >= 64;
+        pedalOn_ = value != 0;
     }
 
     void resume(input::Batch& b, int value, int) override {
@@ -385,6 +386,7 @@ public:
     }
 
     void reset(input::Batch& b) override {
+        if (!b.live()) return;
         for (int n = 0; n < 128; ++n)
             if (held_[n]) {
                 frame(b, n / 12, n % 12, 0, 0);

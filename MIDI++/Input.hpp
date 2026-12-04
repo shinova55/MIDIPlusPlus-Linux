@@ -66,7 +66,7 @@ Delivery delivery();
 
 #else
 void open_keyboard();
-void close_keyboard();
+void close_keyboard(bool resetReceiver = false);
 bool keyboard_failed();
 uint64_t submitted_edges();
 uint64_t write_failures();

@@ -1,4 +1,5 @@
 #include "Input.hpp"
+#include "Output.hpp"
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -110,8 +111,10 @@ void open_keyboard() {
     references.fill(0);
     failed = false;
 }
-void close_keyboard() {
+void close_keyboard(bool resetReceiver) {
     Batch batch(true);
+    if (resetReceiver && batch.live())
+        out::sink(out::Mode::MidiConnect).reset(batch);
     batch.release_all();
     send_buffer();
     destroy();

@@ -45,6 +45,9 @@ install(FILES docs/UPSTREAM-README.md DESTINATION share/doc/midiplusplus-linux/d
 install(DIRECTORY linux/protocols DESTINATION share/doc/midiplusplus-linux)
 
 if(BUILD_TESTING)
+    add_executable(midiconnect-test tests/midiconnect.cpp)
+    target_link_libraries(midiconnect-test PRIVATE engine)
+    add_test(NAME midiconnect COMMAND midiconnect-test)
     add_executable(engine-test tests/engine.cpp)
     target_link_libraries(engine-test PRIVATE engine)
     add_test(NAME engine COMMAND engine-test)

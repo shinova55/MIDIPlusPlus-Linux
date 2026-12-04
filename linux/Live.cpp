@@ -71,7 +71,7 @@ void Live::stop() {
     snd_seq_disconnect_from(seq, port, source.client, source.port);
     snd_seq_drop_input(seq);
     input::Batch b;
-    out::sink(out::Mode::Keys).reset(b);
+    out::sink(mode).reset(b);
 }
 void Live::drain() {
     snd_seq_event_t *event = nullptr;
@@ -100,7 +100,7 @@ void Live::drain() {
             return;
         }
         input::Batch b;
-        auto &sk = out::sink(out::Mode::Keys);
+        auto &sk = out::sink(mode);
         auto note = event->data.note;
         auto ctrl = event->data.control;
         if (channel >= 0 && ((event->type == SND_SEQ_EVENT_CONTROLLER && ctrl.channel != channel) ||

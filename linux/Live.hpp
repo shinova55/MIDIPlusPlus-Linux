@@ -1,4 +1,5 @@
 #pragma once
+#include "Output.hpp"
 #include <QStringList>
 #include <alsa/asoundlib.h>
 #include <functional>
@@ -13,6 +14,7 @@ class Live {
     bool connected = false;
     std::function<bool()> allowed;
     std::function<void()> changed;
+    out::Mode mode = out::Mode::Keys;
     int channel = -1;
     void drain();
 
@@ -24,6 +26,10 @@ class Live {
     void setChannel(int selected) {
         stop();
         channel = selected;
+    }
+    void setOutput(out::Mode selected) {
+        stop();
+        mode = selected;
     }
     bool connectSource(QString address);
     void stop();

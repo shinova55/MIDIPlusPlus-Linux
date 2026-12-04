@@ -229,7 +229,7 @@ class Window : public PlaybackWindow {
         analyzing = false;
         desiredShift = 0;
         auto song = player.song();
-        if (!song || !autoPitch.isChecked())
+        if (!song || !autoPitch.isChecked() || cfg.playback.output == out::Mode::MidiConnect)
             return;
         analyzing = true;
         TransposeOptions opt;
@@ -266,6 +266,13 @@ class Window : public PlaybackWindow {
         watcher->setFuture(QtConcurrent::run(&background, [song, opt] { return TransposeEngine{}.plan(*song, opt); }));
     }
     void updateLoop() { player.set_loop(loop.currentIndex(), loopA, loopB); }
+    void openOutput() {
+        input::open_keyboard();
+        if (cfg.playback.output == out::Mode::MidiConnect) {
+            input::Batch batch;
+            out::sink(out::Mode::MidiConnect).reset(batch);
+        }
+    }
     void start() {
         if (!player.song())
             return;
@@ -280,8 +287,8 @@ class Window : public PlaybackWindow {
             return;
         }
         try {
-            input::open_keyboard();
-            if (gameShift != desiredShift) {
+            openOutput();
+            if (cfg.playback.output == out::Mode::Keys && gameShift != desiredShift) {
                 int step = gameShift < desiredShift ? 1 : -1;
                 auto &at = cfg.auto_transpose;
                 auto stroke = input::parse_key(step > 0 ? at.TRANSPOSE_UP_KEY : at.TRANSPOSE_DOWN_KEY);
@@ -301,7 +308,7 @@ class Window : public PlaybackWindow {
                 pitchAdjust.start(50);
                 return;
             }
-            player.set_key(manualKey.value() - gameShift);
+            player.set_key(manualKey.value() - (cfg.playback.output == out::Mode::Keys ? gameShift : 0));
             player.play();
             log(guard.isChecked() ? "Playing to focused Sober"
                                   : "Playing to focused application · focus guard off");
@@ -329,12 +336,14 @@ class Window : public PlaybackWindow {
     void panic() {
         ++transportEpoch;
         pitchAdjust.stop();
+        const bool canReset = !guard.isChecked() || (focus && focus->sober());
+        if (!canReset) input::close_keyboard();
         player.pause();
         liveArm.stop();
         if (liveInput)
             liveInput->stop();
         arm.stop();
-        input::close_keyboard();
+        input::close_keyboard(canReset && cfg.playback.output == out::Mode::MidiConnect);
         continueAfterLoad = false;
         player.release();
         player.seek(0);
@@ -350,12 +359,6 @@ class Window : public PlaybackWindow {
                 player.pause();
                 log("Paused");
             } else if (player.song()) {
-                try {
-                    input::open_keyboard();
-                } catch (const std::exception &e) {
-                    log(e.what());
-                    return false;
-                }
                 if (guard.isChecked() && focus->sober())
                     start();
                 else {
@@ -485,7 +488,7 @@ class Window : public PlaybackWindow {
         row->addWidget(&autoPitch);
         autoPitch.setChecked(cfg.auto_transpose.ENABLED);
         connect(&manualKey, &QSpinBox::valueChanged, [this](int value) {
-            player.set_key(value - gameShift);
+            player.set_key(value - (cfg.playback.output == out::Mode::Keys ? gameShift : 0));
             analyze();
         });
         connect(&autoPitch, &QCheckBox::toggled, [this](bool on) {
@@ -534,6 +537,23 @@ class Window : public PlaybackWindow {
         row = new QHBoxLayout;
         options->addLayout(row);
         liveInput = std::make_unique<Live>([this] { return !guard.isChecked() || focus->sober(); });
+        auto *output = new QComboBox;
+        output->setAccessibleName("Output mode");
+        output->setObjectName("outputMode");
+        output->addItems({"Keys", "MidiConnect"});
+        output->setCurrentIndex(cfg.playback.output == out::Mode::MidiConnect);
+        player.set_output(cfg.playback.output);
+        liveInput->setOutput(cfg.playback.output);
+        row->addWidget(new QLabel("Output"));
+        row->addWidget(output);
+        connect(output, &QComboBox::currentIndexChanged, [this](int index) {
+            panic();
+            cfg.playback.output = index ? out::Mode::MidiConnect : out::Mode::Keys;
+            liveInput->setOutput(cfg.playback.output);
+            player.set_output(cfg.playback.output);
+            analyze();
+            save();
+        });
         row->addWidget(new QLabel("Live MIDI"));
         row->addWidget(&sources);
         auto enumerate = [this] {
@@ -574,7 +594,7 @@ class Window : public PlaybackWindow {
                 return;
             }
             try {
-                input::open_keyboard();
+                openOutput();
                 log(liveInput->connectSource(sources.currentText()) ? "Live MIDI active"
                                                                     : "ALSA connection failed");
             } catch (const std::exception &e) {
@@ -618,13 +638,13 @@ class Window : public PlaybackWindow {
         dark.setChecked(cfg.ui.darkMode != 0);
         compact.setChecked(cfg.ui.compact);
         focus = std::make_unique<Focus>([this] {
+            if (focus && guard.isChecked() && !focus->sober()) input::close_keyboard();
             if (focus && guard.isChecked() && liveInput->active() && !focus->sober())
                 liveInput->stop();
             if (focus && guard.isChecked() && (player.playing() || pitchAdjust.isActive()) &&
                 !focus->sober()) {
                 pitchAdjust.stop();
                 player.pause();
-                input::close_keyboard();
                 log("Paused · Sober lost focus");
             }
         });

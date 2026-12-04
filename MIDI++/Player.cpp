@@ -410,6 +410,7 @@ void Player::run() {
         }
         input::Batch b;
         out::Sink& sk = out::sink(mode);
+        if (gen_.load(std::memory_order_acquire) != seen) return;
         const int64_t at = std::max<int64_t>(0, pos_at(s, now()));
         if (!song->len.empty() && idx) {
             size_t j = song->index_at(at - 20'000'000'000);
@@ -568,6 +569,7 @@ void Player::run() {
         uint64_t played = 0;
         {
             input::Batch b;
+            if (gen_.load(std::memory_order_acquire) != seen) continue;
             b.origin(due);
             out::Sink& sk = out::sink(mode);
             for (size_t i = idx; i < end; ++i) {
