@@ -10,7 +10,7 @@ add_library(engine MIDI++/Song.cpp MIDI++/Player.cpp MIDI++/ConfigHandler.cpp
 target_include_directories(engine PUBLIC MIDI++)
 target_link_libraries(engine PUBLIC Threads::Threads)
 include(CTest)
-find_package(Qt6 REQUIRED COMPONENTS Widgets Concurrent Network DBus)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Concurrent Network DBus)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 find_program(SCANNER wayland-scanner REQUIRED)

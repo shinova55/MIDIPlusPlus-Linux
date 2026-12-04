@@ -55,11 +55,12 @@ class Window : public PlaybackWindow {
     QLCDNumber lcd{8};
     Spectrum spectrum{player};
     QSlider timeline{Qt::Horizontal};
-    QCheckBox guard{"Sober only"}, dark{"Dark theme"}, compact{"Compact"}, next{"Auto next"};
+    QCheckBox guard{"Sober only"}, compact{"Compact"}, next{"Auto next"};
     QPushButton play{"Play"}, stop{"Stop all keys"};
     QTimer arm, refresh, pitchAdjust;
     int gameShift = 0, desiredShift = 0;
     QSpinBox manualKey;
+    QComboBox appearance;
     QCheckBox autoPitch{"Auto transpose"};
     uint64_t analysisId = 0;
     bool analyzing = false;
@@ -138,7 +139,7 @@ class Window : public PlaybackWindow {
         cfg.playlistFiles = unavailableFiles;
         for (int i = 0; i < library.count(); ++i)
             cfg.playlistFiles.push_back(library.item(i)->data(Qt::UserRole).toString().toStdString());
-        cfg.ui.darkMode = dark.isChecked();
+        cfg.ui.darkMode = appearance.currentIndex() - 1;
         cfg.ui.compact = compact.isChecked();
         try {
             cfg.saveToFile(configPath.toStdString());
@@ -532,7 +533,10 @@ class Window : public PlaybackWindow {
         });
         button(row, "Velocity…", [this] { editVelocity(); });
         row->addWidget(&guard);
-        row->addWidget(&dark);
+        appearance.setAccessibleName("Appearance");
+        appearance.setObjectName("appearance");
+        appearance.addItems({"System default", "Light", "Dark"});
+        row->addWidget(&appearance);
         row->addWidget(&compact);
         row = new QHBoxLayout;
         options->addLayout(row);
@@ -628,14 +632,14 @@ class Window : public PlaybackWindow {
             tracks.setVisible(!v);
             adjustSize();
         });
-        connect(&dark, &QCheckBox::toggled, [this](bool v) {
-            setStyleSheet(v ? "QWidget{background:#202026;color:#ededf4} "
-                              "QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#313139;padding:4px} "
-                              "QLCDNumber,QListWidget,QTableWidget{background:#19191d;selection-background-"
-                              "color:#315d41} QGroupBox{font-weight:bold}"
-                            : "");
-        });
-        dark.setChecked(cfg.ui.darkMode != 0);
+        auto applyAppearance = [this](int index) {
+            constexpr Qt::ColorScheme schemes[]{Qt::ColorScheme::Unknown, Qt::ColorScheme::Light,
+                                                Qt::ColorScheme::Dark};
+            QGuiApplication::styleHints()->setColorScheme(schemes[index]);
+        };
+        appearance.setCurrentIndex(cfg.ui.darkMode + 1);
+        applyAppearance(appearance.currentIndex());
+        connect(&appearance, &QComboBox::currentIndexChanged, this, applyAppearance);
         compact.setChecked(cfg.ui.compact);
         focus = std::make_unique<Focus>([this] {
             if (focus && guard.isChecked() && !focus->sober()) input::close_keyboard();

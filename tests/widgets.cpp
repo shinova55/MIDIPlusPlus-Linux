@@ -35,15 +35,18 @@ int main(int argc, char **argv) try {
     require(state()["position_ns"].toInteger() > 0, "seek");
     window->control("panic");
     require(state()["position_ns"].toInteger() == 0, "panic position");
-    auto *theme = checkbox(*window, "Dark theme");
-    theme->setChecked(false);
+    auto *theme = window->findChild<QComboBox *>("appearance");
+    require(theme && theme->count() == 3, "theme choices");
+    theme->setCurrentIndex(2);
+    theme->setCurrentIndex(0);
+    theme->setCurrentIndex(1);
     checkbox(*window, "Compact")->setChecked(true);
     require(!table->isVisible(), "compact tracks");
     checkbox(*window, "Auto transpose")->setChecked(true);
     // Close with analysis outstanding. A subsequent window reloads the shared configuration.
     window.reset();
     window = createWindow();
-    require(checkbox(*window, "Compact")->isChecked() && !checkbox(*window, "Dark theme")->isChecked(),
+    require(checkbox(*window, "Compact")->isChecked() && window->findChild<QComboBox *>("appearance")->currentIndex() == 1,
             "settings persistence");
     QFile invalid(temp.filePath("truncated.mid"));
     require(invalid.open(QIODevice::WriteOnly), "create truncated MIDI");
