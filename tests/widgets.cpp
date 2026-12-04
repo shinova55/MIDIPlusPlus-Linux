@@ -42,8 +42,12 @@ int main(int argc, char **argv) try {
     auto *theme = window->findChild<QComboBox *>("appearance");
     require(theme && theme->count() == 3, "theme choices");
     theme->setCurrentIndex(2);
+    require(QTest::qWaitFor([&] { return window->palette().window().color().lightness() < 128; }, 500),
+            "dark palette");
     theme->setCurrentIndex(0);
     theme->setCurrentIndex(1);
+    require(QTest::qWaitFor([&] { return window->palette().window().color().lightness() >= 128; }, 500),
+            "light palette");
     checkbox(*window, "Compact")->setChecked(true);
     require(!table->isVisible(), "compact tracks");
     checkbox(*window, "Auto transpose")->setChecked(true);

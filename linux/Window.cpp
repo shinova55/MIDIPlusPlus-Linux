@@ -714,6 +714,15 @@ class Window : public PlaybackWindow {
             constexpr Qt::ColorScheme schemes[]{Qt::ColorScheme::Unknown, Qt::ColorScheme::Light,
                                                 Qt::ColorScheme::Dark};
             QGuiApplication::styleHints()->setColorScheme(schemes[index]);
+            setPalette(QPalette()); // Restore native palette inheritance in System mode.
+            const bool darkRequested = index == 2;
+            if (index && (palette().window().color().lightness() < 128) != darkRequested) {
+                // Some platform plugins ignore explicit color-scheme requests.
+                QPalette fallback(darkRequested ? QColor("#27272d") : QColor("#ededf0"));
+                fallback.setColor(QPalette::Highlight, QColor("#356848"));
+                fallback.setColor(QPalette::HighlightedText, Qt::white);
+                setPalette(fallback);
+            }
         };
         appearance.setCurrentIndex(cfg.ui.darkMode + 1);
         applyAppearance(appearance.currentIndex());
