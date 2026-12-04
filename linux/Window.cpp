@@ -59,6 +59,7 @@ class Window : public PlaybackWindow {
     QPushButton play{"Play"}, stop{"Stop all keys"};
     QTimer arm, refresh, pitchAdjust;
     int gameShift = 0, desiredShift = 0;
+    QDoubleSpinBox speed;
     QSpinBox manualKey;
     QComboBox appearance;
     QCheckBox autoPitch{"Auto transpose"};
@@ -319,11 +320,79 @@ class Window : public PlaybackWindow {
     }
 
   public:
+    static QString songId(const QString &path) {
+        return QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex());
+    }
+    QByteArray request(QString command) override {
+        auto json = [](const QJsonObject &object) {
+            return QJsonDocument(object).toJson(QJsonDocument::Compact) + '\n';
+        };
+        auto song = player.song();
+        if (command == "status") return diagnostics();
+        if (command == "current-song") {
+            if (!song) return json({{"song", QJsonValue::Null}});
+            const auto path = QString::fromStdString(song->path.string());
+            return json({{"song", QJsonObject{{"id", songId(path)}, {"path", path}}}});
+        }
+        if (command == "duration") return json({{"duration_ns", song ? song->length : qint64(0)}});
+        if (command == "position") return json({{"position_ns", qint64(player.position())}});
+        if (command == "speed") return json({{"speed", player.speed()}});
+        if (command == "output-mode") return json({{"output_mode", QString::fromLatin1(out::mode_name(player.output()))}});
+        if (command == "list-songs") {
+            QJsonArray songs;
+            for (int i = 0; i < library.count(); ++i) {
+                auto path = library.item(i)->data(Qt::UserRole).toString();
+                songs.append(QJsonObject{{"id", songId(path)}, {"path", path}});
+            }
+            return json({{"songs", songs}});
+        }
+        if (command.startsWith("select-song ")) {
+            const auto id = command.mid(12);
+            for (int i = 0; i < library.count(); ++i) {
+                if (songId(library.item(i)->data(Qt::UserRole).toString()) == id) {
+                    library.setCurrentRow(i);
+                    return "ok\n";
+                }
+            }
+            return "invalid\n";
+        }
+        if (command == "previous" || command == "next") {
+            const int row = library.currentRow() + (command == "next" ? 1 : -1);
+            if (row < 0 || row >= library.count()) return "invalid\n";
+            library.setCurrentRow(row);
+            return "ok\n";
+        }
+        if (command.startsWith("set-speed ")) {
+            static const QRegularExpression syntax("^([0-9]+)(\\.[0-9]{1,2})?$");
+            const auto argument = command.mid(10);
+            bool valid = false;
+            double value = argument.toDouble(&valid);
+            if (!valid || !syntax.match(argument).hasMatch() || value < speed.minimum() || value > speed.maximum())
+                return "invalid\n";
+            speed.setValue(value);
+            return "ok\n";
+        }
+        if (command.startsWith("seek-ns ")) {
+            const auto argument = command.mid(8);
+            static const QRegularExpression syntax("^[0-9]+$");
+            bool valid = false;
+            const auto ns = argument.toLongLong(&valid);
+            if (!valid || !syntax.match(argument).hasMatch() || !song || ns > song->length)
+                return "invalid\n";
+            player.seek(ns);
+            return "ok\n";
+        }
+        return control(command) ? "ok\n" : "invalid\n";
+    }
     QByteArray diagnostics() const override {
         auto song = player.song();
         return QJsonDocument(QJsonObject{{"playing", player.playing()},
                                          {"position_ns", qint64(player.position())},
                                          {"loading", loading},
+                                         {"speed", player.speed()},
+                                         {"duration_ns", qint64(song ? song->length : 0)},
+                                         {"output_mode", QString::fromLatin1(out::mode_name(player.output()))},
+                                         {"midiconnect_dropped", qint64(out::dropped())},
                                          {"events", song ? qint64(song->size()) : 0},
                                          {"focus_guard", guard.isChecked()},
                                          {"focus_available", focus->available()},
@@ -475,14 +544,13 @@ class Window : public PlaybackWindow {
         controls->addLayout(options);
         row = new QHBoxLayout;
         options->addLayout(row);
-        auto *speed = new QDoubleSpinBox;
-        speed->setRange(.1, 4);
-        speed->setSingleStep(.1);
-        speed->setValue(1);
-        speed->setSuffix("×");
+        speed.setRange(.1, 4);
+        speed.setSingleStep(.1);
+        speed.setValue(1);
+        speed.setSuffix("×");
         row->addWidget(new QLabel("Tempo"));
-        row->addWidget(speed);
-        connect(speed, &QDoubleSpinBox::valueChanged, [this](double v) { player.set_speed(v); });
+        row->addWidget(&speed);
+        connect(&speed, &QDoubleSpinBox::valueChanged, [this](double v) { player.set_speed(v); });
         manualKey.setRange(-24, 24);
         row->addWidget(new QLabel("Key"));
         row->addWidget(&manualKey);

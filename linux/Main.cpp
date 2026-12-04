@@ -10,6 +10,9 @@
 #include <QLockFile>
 #include <QTimer>
 #include <csignal>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 volatile std::sig_atomic_t terminating = 0;
@@ -37,22 +40,31 @@ int main(int argc, char **argv) try {
         return 0;
     }
     QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    if (runtime.isEmpty())
-        throw std::runtime_error("XDG_RUNTIME_DIR required");
+    struct stat st{};
+    if (!QDir::isAbsolutePath(runtime) || lstat(QFile::encodeName(runtime).constData(), &st) != 0 ||
+        !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0077))
+        throw std::runtime_error("XDG_RUNTIME_DIR must be a private directory owned by the desktop user");
     auto socket = runtime + "/midiplusplus.sock";
     if (remote) {
-        if (argc != 3)
+        if (argc != 3 && argc != 4)
             return 2;
         QLocalSocket client;
         client.connectToServer(socket);
         if (!client.waitForConnected(1000))
             return 1;
-        client.write(QByteArray(argv[2]) + "\n");
-        if (!client.waitForBytesWritten(1000) || !client.waitForReadyRead(2000))
-            return 1;
-        auto reply = client.readAll();
-        if (std::string_view(argv[2]) == "status" && reply.startsWith("{")) {
-            fputs(reply.constData(), stdout);
+        QByteArray command = argv[2];
+        if (argc == 4) command += QByteArray(" ") + argv[3];
+        if (command.size() > 126 || command.contains('\n') || command.contains('\r')) return 2;
+        client.write(command + '\n');
+        if (!client.waitForBytesWritten(1000)) return 1;
+        QByteArray reply;
+        do {
+            if (!client.bytesAvailable() && !client.waitForReadyRead(3000) && !client.bytesAvailable())
+                return 1;
+            reply += client.readAll();
+        } while (!reply.endsWith('\n'));
+        if (reply.startsWith("{")) {
+            fwrite(reply.constData(), 1, reply.size(), stdout);
             return 0;
         }
         return reply == "ok\n" ? 0 : 2;
@@ -74,15 +86,28 @@ int main(int argc, char **argv) try {
     signalsTimer.start(25);
     QObject::connect(&server, &QLocalServer::newConnection, [&] {
         while (auto *client = server.nextPendingConnection()) {
+            struct ucred peer{};
+            socklen_t length = sizeof(peer);
+            if (getsockopt(client->socketDescriptor(), SOL_SOCKET, SO_PEERCRED, &peer, &length) != 0 ||
+                peer.uid != geteuid()) {
+                client->abort();
+                client->deleteLater();
+                continue;
+            }
             client->setReadBufferSize(128);
+            QTimer::singleShot(3000, client, [client] {
+                if (client->state() == QLocalSocket::ConnectedState) client->disconnectFromServer();
+            });
             QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
             auto read = [&, client] {
                 if (client->canReadLine()) {
-                    auto command = QString::fromLatin1(client->readLine().trimmed());
-                    if (command == "status")
-                        client->write(window->diagnostics());
-                    else
-                        client->write(window->control(command) ? "ok\n" : "invalid\n");
+                    auto line = client->readLine();
+                    line.chop(1);
+                    if (line.endsWith('\r')) line.chop(1);
+                    client->write(window->request(QString::fromLatin1(line)));
+                    client->disconnectFromServer();
+                } else if (client->bytesAvailable() >= 128) {
+                    client->write("invalid\n");
                     client->disconnectFromServer();
                 }
             };
