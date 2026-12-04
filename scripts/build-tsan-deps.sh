@@ -5,7 +5,7 @@ mkdir -p "${1:?provide a scratch directory}"
 cd "$1"
 work=$PWD
 for binary in libqt6core6t64 libdbus-1-3; do
-    source_spec=$(dpkg-query -W -f='${source:Package}=${source:Version}' "$binary")
+    source_spec=$(dpkg-query -W -f='${source:Package}=${source:Version}' "$binary:$(dpkg --print-architecture)")
     mkdir -p "$binary"
     (
         cd "$binary"
