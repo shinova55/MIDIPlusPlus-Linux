@@ -83,10 +83,14 @@ void Live::drain() {
             return;
         }
         if (event->source.client == SND_SEQ_CLIENT_SYSTEM) {
-            if (event->type == SND_SEQ_EVENT_PORT_UNSUBSCRIBED && connected &&
-                event->data.connect.sender.client == source.client &&
-                event->data.connect.sender.port == source.port)
-                stop();
+            const bool lostSource = event->type == SND_SEQ_EVENT_PORT_EXIT &&
+                                    event->data.addr.client == source.client && event->data.addr.port == source.port;
+            const bool unsubscribed = event->type == SND_SEQ_EVENT_PORT_UNSUBSCRIBED &&
+                                      event->data.connect.sender.client == source.client &&
+                                      event->data.connect.sender.port == source.port &&
+                                      event->data.connect.dest.client == snd_seq_client_id(seq) &&
+                                      event->data.connect.dest.port == port;
+            if (connected && (lostSource || unsubscribed)) stop();
             if (changed &&
                 (event->type == SND_SEQ_EVENT_PORT_START || event->type == SND_SEQ_EVENT_PORT_EXIT ||
                  event->type == SND_SEQ_EVENT_PORT_CHANGE))
@@ -101,23 +105,20 @@ void Live::drain() {
         }
         input::Batch b;
         auto &sk = out::sink(mode);
-        auto note = event->data.note;
-        auto ctrl = event->data.control;
-        if (channel >= 0 && ((event->type == SND_SEQ_EVENT_CONTROLLER && ctrl.channel != channel) ||
-                             ((event->type == SND_SEQ_EVENT_NOTEON || event->type == SND_SEQ_EVENT_NOTEOFF) &&
-                              note.channel != channel)))
-            continue;
         switch (event->type) {
         case SND_SEQ_EVENT_NOTEON:
-            if (note.velocity) {
+        case SND_SEQ_EVENT_NOTEOFF: {
+            const auto &note = event->data.note;
+            if (channel >= 0 && note.channel != channel) continue;
+            if (event->type == SND_SEQ_EVENT_NOTEON && note.velocity)
                 sk.on(b, note.channel, note.note, note.velocity);
-                break;
-            }
-            [[fallthrough]];
-        case SND_SEQ_EVENT_NOTEOFF:
-            sk.off(b, note.channel, note.note);
+            else
+                sk.off(b, note.channel, note.note);
             break;
-        case SND_SEQ_EVENT_CONTROLLER:
+        }
+        case SND_SEQ_EVENT_CONTROLLER: {
+            const auto &ctrl = event->data.control;
+            if (channel >= 0 && ctrl.channel != channel) continue;
             if (ctrl.param == 64)
                 sk.pedal(b, ctrl.value);
             if (ctrl.param == 66)
@@ -125,6 +126,7 @@ void Live::drain() {
             if (ctrl.param == 120 || ctrl.param == 123)
                 sk.reset(b);
             break;
+        }
         }
         sk.commit(b);
     }
